@@ -33,11 +33,11 @@ const CreateDefine = v.pipe(
       setComponent('date'),
       v.title('expiration'),
       formConfig({
-        transfomer: {
-          toModel(value, control) {
+        transformer: {
+          toModel(value) {
             return value ? value.toISOString() : value;
           },
-          toView(value, control) {
+          toView(value) {
             return value ? new Date(value) : value;
           },
         },
@@ -60,7 +60,7 @@ export const PreAuthkeyPageDefine = v.pipe(
       setComponent('table'),
       actions.class.component('bg-base-200 rounded-box'),
       actions.inputs.patchAsync({
-        define: (field) => {
+        define: () => {
           return {
             row: {
               head: [
@@ -229,7 +229,7 @@ export const PreAuthkeyPageDefine = v.pipe(
       }),
       actions.hooks.merge({
         allFieldsResolved: (field) => {
-          let tableResource = field.injector.get(TableResourceService);
+          const tableResource = field.injector.get(TableResourceService);
           const defineField = field.get(['@preauthkey'])!;
 
           const user$$ = computed(() => (defineField.props()['user$$']() as User).id);
@@ -253,7 +253,6 @@ export const PreAuthkeyPageDefine = v.pipe(
           actions.inputs.patch({ content: { icon: { fontIcon: 'add' }, title: 'add' } }),
           actions.inputs.patchAsync({
             clicked: (field) => {
-              const tableField = field.get(['@preauthkey-table'])!;
               const defineField = field.get(['@preauthkey'])!;
               return () => {
                 const dialog: DialogService = field.context['dialog'];
@@ -263,7 +262,7 @@ export const PreAuthkeyPageDefine = v.pipe(
                   applyValue: async (value) => {
                     const defineProps = defineField?.props()['user$$']() as User;
                     const api: ApiService = field.context['api'];
-                    let result = await firstValueFrom(
+                    const result = await firstValueFrom(
                       api.CreatePreAuthKey({ ...value, user: defineProps.id! }),
                     );
 
@@ -274,7 +273,7 @@ export const PreAuthkeyPageDefine = v.pipe(
                         {
                           label: 'copy',
                           close: async () => {
-                            let a = field.injector.get(Clipboard).copy(result.preAuthKey!.key!);
+                            const a = field.injector.get(Clipboard).copy(result.preAuthKey!.key!);
                             if (a) {
                               field.injector
                                 .get(ToastService)
@@ -328,7 +327,8 @@ export const PreAuthkeyPageDefine = v.pipe(
     allFieldsResolved: (field) => {
       const defineField = field.get(['@preauthkey'])!;
 
-      let api = field.injector.get(ApiService);
+      const api = field.injector.get(ApiService);
+      field.injector.get(TableResourceService).setParams('page', { size: 10, index: 0 });
       field.injector.get(TableResourceService).setRequest(
         localRequest(
           () => {
@@ -337,7 +337,7 @@ export const PreAuthkeyPageDefine = v.pipe(
             return firstValueFrom(
               api.ListPreAuthKeys().pipe(
                 map((item) => {
-                  let list = (item.preAuthKeys ?? []).filter(
+                  const list = (item.preAuthKeys ?? []).filter(
                     (item) => item.user?.id === defineProps.id,
                   );
                   return [list.length, list];

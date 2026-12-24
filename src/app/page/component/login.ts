@@ -31,5 +31,5 @@ export const LoginDefine = v.pipe(
       }),
     ),
   }),
-  setComponent('fieldset'),
+  actions.wrappers.set(['fieldset']),
 );

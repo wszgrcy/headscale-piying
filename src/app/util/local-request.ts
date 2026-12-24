@@ -1,4 +1,3 @@
-import { _PiResolvedCommonViewFieldConfig, KeyPath } from '@piying/view-angular-core';
 import { RequestFn, SortList } from '@piying-lib/angular-daisyui/extension';
 
 export function localRequest<
@@ -42,7 +41,7 @@ export function localRequest<
         });
       });
     }
-    let start = input.page.index * input.page.size;
+    const start = input.page.index * input.page.size;
     list = list.slice(start, start + input.page.size);
     return [result[0], list];
   };

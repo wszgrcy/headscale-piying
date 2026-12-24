@@ -9,7 +9,7 @@ import {
 } from '@piying/view-angular-core';
 import { computed } from '@angular/core';
 import { actions } from '@piying/view-angular';
-import { combineLatest, firstValueFrom, map, Observable, startWith } from 'rxjs';
+import { combineLatest, firstValueFrom, map, startWith } from 'rxjs';
 import {
   SortService,
   TableExpandService,
@@ -18,7 +18,6 @@ import {
 import { ApiService } from '../../service/api.service';
 import { User } from '../../../api/item.type';
 import { DialogService } from '../../service/dialog.service';
-import { SelectionModel } from '@angular/cdk/collections';
 import { PreAuthkeyPageDefine } from './preauthkey';
 import { localRequest } from '../../util/local-request';
 import { timeInRange } from '../../util/time-in-range';
@@ -92,7 +91,7 @@ export const UserPageDefine = v.pipe(
       setAlias('userTable'),
       setComponent('table'),
       actions.inputs.patchAsync({
-        define: (field) => {
+        define: () => {
           return {
             row: {
               head: [
@@ -211,7 +210,7 @@ export const UserPageDefine = v.pipe(
                         clicked: (field) => {
                           return async () => {
                             const dialog: DialogService = field.context['dialog'];
-                            const ref = dialog.openDialog({
+                            dialog.openDialog({
                               title: 'rename',
                               schema: RenameDefine,
                               async applyValue(value) {
@@ -276,7 +275,7 @@ export const UserPageDefine = v.pipe(
                   v.title('Preauthkey'),
                   hideWhen({
                     listen(fn, field) {
-                      let userTableField = field.context[
+                      const userTableField = field.context[
                         'parentField'
                       ]() as _PiResolvedCommonViewFieldConfig;
                       const sm = userTableField.injector.get(TableExpandService).selectionModel$$;
@@ -365,7 +364,7 @@ export const UserPageDefine = v.pipe(
   actions.providers.patch([TableResourceService, TableExpandService, SortService]),
   actions.hooks.merge({
     allFieldsResolved: (field) => {
-      let sort = field.injector.get(SortService);
+      const sort = field.injector.get(SortService);
       sort.sortList.set(['createdAt']);
       sort.setInitValue({
         createdAt: -1,
@@ -374,14 +373,15 @@ export const UserPageDefine = v.pipe(
         field.injector.get(TableResourceService).setParams('sort', value);
       });
       field.injector.get(TableExpandService).init({ _multiple: true, compareWith: deepEqual });
-      let api = field.injector.get(ApiService);
+      const api = field.injector.get(ApiService);
+      field.injector.get(TableResourceService).setParams('page', { size: 10, index: 0 });
       field.injector.get(TableResourceService).setRequest(
         localRequest(
-          (input) => {
+          () => {
             return firstValueFrom(
               api.ListUsers().pipe(
                 map((item) => {
-                  let list = item.users ?? [];
+                  const list = item.users ?? [];
                   return [list.length, list];
                 }),
               ),

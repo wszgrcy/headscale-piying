@@ -1,6 +1,5 @@
 import * as v from 'valibot';
 import { NFCSchema, setAlias, setComponent } from '@piying/view-angular-core';
-import { computed } from '@angular/core';
 import { actions } from '@piying/view-angular';
 import { firstValueFrom, map } from 'rxjs';
 import { ApiService } from '../../service/api.service';
@@ -35,7 +34,7 @@ export const ApiKeyPageDefine = v.pipe(
       setComponent('table'),
 
       actions.inputs.patchAsync({
-        define: (field) => {
+        define: () => {
           return {
             row: {
               head: [
@@ -196,7 +195,7 @@ export const ApiKeyPageDefine = v.pipe(
                   schema: v.pipe(CreateApiKeyDefine),
                   applyValue: async (value) => {
                     const api: ApiService = field.context['api'];
-                    let result = await firstValueFrom(api.CreateApiKey(value));
+                    const result = await firstValueFrom(api.CreateApiKey(value));
                     field.injector.get(ConfirmService).open({
                       title: 'apikey',
                       message: result.apiKey!,
@@ -204,7 +203,7 @@ export const ApiKeyPageDefine = v.pipe(
                         {
                           label: 'copy',
                           close: async () => {
-                            let a = field.injector.get(Clipboard).copy(result.apiKey!);
+                            const a = field.injector.get(Clipboard).copy(result.apiKey!);
                             if (a) {
                               field.injector
                                 .get(ToastService)
@@ -261,13 +260,14 @@ export const ApiKeyPageDefine = v.pipe(
   actions.providers.patch([TableResourceService]),
   actions.hooks.merge({
     allFieldsResolved: (field) => {
-      let api = field.injector.get(ApiService);
+      const api = field.injector.get(ApiService);
+      field.injector.get(TableResourceService).setParams('page', { size: 10, index: 0 });
       field.injector.get(TableResourceService).setRequest(
-        localRequest((input) => {
+        localRequest(() => {
           return firstValueFrom(
             api.ListApiKeys().pipe(
               map((item) => {
-                let list = item.apiKeys ?? [];
+                const list = item.apiKeys ?? [];
                 return [list.length, list];
               }),
             ),

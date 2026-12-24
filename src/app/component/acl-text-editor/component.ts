@@ -1,4 +1,11 @@
-import { afterNextRender, Component, ElementRef, forwardRef, inject } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  forwardRef,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { BaseControl } from '@piying/view-angular';
 import { AmdInit$$ } from '../../monaco-editor/init';
 import type { editor } from 'monaco-editor';
@@ -8,6 +15,7 @@ import { NG_VALUE_ACCESSOR } from '@angular/forms';
 @Component({
   selector: 'div[type=acl-editor]',
   templateUrl: './component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => ACLTxtEditorFCC), multi: true },
   ],
@@ -57,7 +65,7 @@ export class ACLTxtEditorFCC extends BaseControl {
       automaticLayout: true,
     });
 
-    instance.onDidBlurEditorText((e) => {
+    instance.onDidBlurEditorText(() => {
       this.valueAndTouchedChange(JSON.parse(instance.getValue()));
     });
 

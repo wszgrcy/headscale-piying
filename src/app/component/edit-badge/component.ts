@@ -1,4 +1,11 @@
-import { Component, forwardRef, linkedSignal, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  forwardRef,
+  linkedSignal,
+  signal,
+  viewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { BaseControl } from '@piying/view-angular';
 
@@ -7,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
   selector: 'app-editable-badge',
   templateUrl: './component.html',
   imports: [FormsModule, MatIconModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,

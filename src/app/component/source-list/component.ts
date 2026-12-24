@@ -7,6 +7,7 @@ import {
   input,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import {
@@ -22,11 +23,9 @@ import { SelectorlessOutlet } from '@cyia/ngx-common/directive';
 import { PurePipe } from '@cyia/ngx-common/pipe';
 import { SourceOption } from './type';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ConnectedPosition } from '@angular/cdk/overlay';
 import { MatIconModule } from '@angular/material/icon';
 import * as v from 'valibot';
 import { formConfig } from '@piying/view-angular-core';
-type a = ConnectedPosition;
 @Component({
   selector: 'app-source-list',
   templateUrl: './component.html',
@@ -43,6 +42,7 @@ type a = ConnectedPosition;
     CdkMenuTrigger,
     CdkMenu,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -104,7 +104,6 @@ export class SourceListFCC extends BaseControl {
         ...this.parentPyOptions!(),
         context: {
           ...this.parentPyOptions!().context,
-         
         },
       },
       selectorless: true,

@@ -2,7 +2,7 @@
   <div
     [attributes]="attr()"
     [excludes]="['class']"
-    [class]="wrapperClass$$() | mergeClass: attr()?.class"
+    [class]="wrapperClass$$() | mergeClass: $safeNavigationMigration(attr()?.class)"
   >
     @if (showError$$()) {
       <div class="tooltip-content">

@@ -1,8 +1,8 @@
 <ng-template #templateRef let-attr="attributes">
   @let selected = selectedOption$$();
   <div
-    [class]="'btn rounded-full' | mergeClass: attr()?.class"
-    [ngClass]="selected?.class"
+    [class]="'btn rounded-full' | mergeClass: $safeNavigationMigration(attr()?.class)"
+    [ngClass]="$safeNavigationMigration(selected?.class)"
     [cdkMenuTriggerFor]="optionTmp"
     [attributes]="attr()"
     [excludes]="['class']"

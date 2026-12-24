@@ -1,7 +1,8 @@
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, signal, viewChild, ChangeDetectionStrategy } from '@angular/core';
 const ThemeKey = '__theme';
 @Component({
   selector: 'app-theme-controller',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './component.html',
 })
 export class ThemeControllerNFCC {
@@ -11,7 +12,7 @@ export class ThemeControllerNFCC {
     typeof localStorage !== 'undefined' ? localStorage.getItem(ThemeKey) === '1' : undefined,
   );
 
-  valueChange(event: any) {
+  valueChange(_event: any) {
     this.value$.update((a) => !a);
     localStorage.setItem(ThemeKey, this.value$() ? '1' : '0');
   }

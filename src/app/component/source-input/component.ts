@@ -1,15 +1,23 @@
-import { Component, computed, forwardRef, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  forwardRef,
+  inject,
+  signal,
+  viewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { BaseControl, PI_VIEW_FIELD_TOKEN } from '@piying/view-angular';
 
 import { fieldControlStatusClass, getDeepError } from '@piying/view-angular-core';
-import { summarize } from 'valibot';
 import { MatIconModule } from '@angular/material/icon';
 import { MergeClassPipe } from '@piying-lib/angular-daisyui/pipe';
 @Component({
   selector: 'app-source-input',
   templateUrl: './component.html',
   imports: [FormsModule, MatIconModule, MergeClassPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,

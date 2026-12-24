@@ -41,7 +41,7 @@ function createSourceListDefine(
           size: 'xs',
         }),
         actions.inputs.patchAsync({
-          content: (field) => {
+          content: () => {
             return {
               icon: { fontIcon: 'add' },
             };
@@ -242,7 +242,7 @@ export const ACLSchema = v.pipe(
         ),
       ),
       v.title('hosts'),
-      actions.wrappers.patch(['fieldset-wrapper']),
+      actions.wrappers.patch(['fieldset']),
       actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
     ),
     groups: v.pipe(
@@ -288,7 +288,7 @@ export const ACLSchema = v.pipe(
         ),
       ),
       v.title('groups'),
-      actions.wrappers.patch(['fieldset-wrapper']),
+      actions.wrappers.patch(['fieldset']),
       actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
     ),
     // 有
@@ -380,7 +380,7 @@ export const ACLSchema = v.pipe(
       }),
       setComponent('row-group'),
       v.title('acls'),
-      actions.wrappers.patch(['fieldset-wrapper']),
+      actions.wrappers.patch(['fieldset']),
       actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
     ),
     ssh: v.pipe(
@@ -456,7 +456,7 @@ export const ACLSchema = v.pipe(
       ),
       setComponent('row-group'),
       v.title('ssh'),
-      actions.wrappers.patch(['fieldset-wrapper']),
+      actions.wrappers.patch(['fieldset']),
       actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
     ),
 
@@ -492,7 +492,7 @@ export const ACLSchema = v.pipe(
       ),
       setComponent('edit-group'),
       v.title('tagOwners'),
-      actions.wrappers.patch(['fieldset-wrapper']),
+      actions.wrappers.patch(['fieldset']),
       actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
     ),
     autoApprovers: v.pipe(
@@ -522,7 +522,7 @@ export const ACLSchema = v.pipe(
               ),
               setComponent('edit-group'),
               v.title('routes'),
-              actions.wrappers.patch(['fieldset-wrapper']),
+              actions.wrappers.patch(['fieldset']),
               actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
             ),
           ),
@@ -541,7 +541,7 @@ export const ACLSchema = v.pipe(
         }),
       ),
       v.title('autoApprovers'),
-      actions.wrappers.patch(['fieldset-wrapper']),
+      actions.wrappers.patch(['fieldset']),
       actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
     ),
   }),

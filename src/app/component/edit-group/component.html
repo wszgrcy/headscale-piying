@@ -5,7 +5,7 @@
       {{ key }}
       <div class="flex-1">
         <ng-container
-          *ngTemplateOutlet="fieldTemplateRef(); context: { $implicit: field }"
+          *ngTemplateOutlet="fieldTemplateRef; context: { $implicit: field }"
         ></ng-container>
       </div>
       <button class="btn btn-circle btn-error" (click)="removeItem(key)">

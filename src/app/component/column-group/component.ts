@@ -1,4 +1,11 @@
-import { Component, computed, inject, input, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  viewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { PiyingViewGroupBase, PiyingView, PI_INPUT_OPTIONS_TOKEN } from '@piying/view-angular';
 import { MatIconModule } from '@angular/material/icon';
 import { SelectorlessOutlet } from '@cyia/ngx-common/directive';
@@ -7,6 +14,7 @@ import { PurePipe } from '@cyia/ngx-common/pipe';
 @Component({
   selector: 'app-column-group',
   templateUrl: './component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, SelectorlessOutlet, NgTemplateOutlet, PurePipe],
 })
 export class ArrayGroupFGC extends PiyingViewGroupBase {

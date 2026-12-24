@@ -9,7 +9,7 @@ import {
 } from '@piying/view-angular-core';
 import { computed, effect, untracked } from '@angular/core';
 import { actions } from '@piying/view-angular';
-import { combineLatest, filter, firstValueFrom, map, Observable, skip, startWith, tap } from 'rxjs';
+import { combineLatest, filter, firstValueFrom, map, startWith } from 'rxjs';
 import {
   CheckboxService,
   SortService,
@@ -19,7 +19,6 @@ import {
 import { ApiService } from '../../service/api.service';
 import { NodeItem } from '../../../api/item.type';
 import { DialogService } from '../../service/dialog.service';
-import { SelectionModel } from '@angular/cdk/collections';
 import { metadataList } from '@piying/valibot-visit';
 import { localRequest } from '../../util/local-request';
 import { formatDatetimeToStr } from '../../util/time-to-str';
@@ -39,8 +38,8 @@ const ExpireNodeDefine = v.pipe(
       setComponent('date'),
       v.title('expiration'),
       formConfig({
-        transfomer: {
-          toModel(value, control) {
+        transformer: {
+          toModel(value) {
             return value.toISOString();
           },
         },
@@ -153,7 +152,7 @@ export const NodeItemPageDefine = v.pipe(
       setComponent('table'),
 
       actions.inputs.patchAsync({
-        define: (field) => {
+        define: () => {
           return {
             row: {
               head: [
@@ -485,7 +484,7 @@ export const NodeItemPageDefine = v.pipe(
                           field.form.control?.markAllAsUntouched();
                           const api: ApiService = field.context['api'];
                           untracked(() => {
-                            let nodeTagField = field.get(['nodeTag'])!;
+                            const nodeTagField = field.get(['nodeTag'])!;
                             const ref = nodeTagField.form
                               .control!.valueChanges.pipe(
                                 filter(
@@ -553,7 +552,7 @@ export const NodeItemPageDefine = v.pipe(
               actions.inputs.patchAsync({
                 clicked: (field) => {
                   return () => {
-                    let list = field.injector.get(CheckboxService).getSelected();
+                    const list = field.injector.get(CheckboxService).getSelected();
                     if (!list.length) {
                       return;
                     }
@@ -590,12 +589,12 @@ export const NodeItemPageDefine = v.pipe(
               actions.inputs.patchAsync({
                 clicked: (field) => {
                   return async () => {
-                    let list = field.injector.get(CheckboxService).getSelected();
+                    const list = field.injector.get(CheckboxService).getSelected();
                     if (!list.length) {
                       return;
                     }
                     const dialog = field.injector.get(DialogService);
-                    let ref = dialog.openDialog({
+                    dialog.openDialog({
                       title: 'expire',
                       schema: v.pipe(ExpireNodeDefine),
                       applyValue: async (value) => {
@@ -624,14 +623,14 @@ export const NodeItemPageDefine = v.pipe(
               actions.inputs.patchAsync({
                 clicked: (field) => {
                   return async () => {
-                    let checkbox = field.injector.get(CheckboxService<NodeItem>);
-                    let list = checkbox.getSelected();
+                    const checkbox = field.injector.get(CheckboxService<NodeItem>);
+                    const list = checkbox.getSelected();
 
                     if (!list.length) {
                       return;
                     }
-                    let confirm = field.injector.get(ConfirmService);
-                    let result = await confirm.open({
+                    const confirm = field.injector.get(ConfirmService);
+                    const result = await confirm.open({
                       title: 'confirm',
                       message: 'Batch Remove',
                       buttons: [
@@ -643,7 +642,7 @@ export const NodeItemPageDefine = v.pipe(
                       return;
                     }
                     const api: ApiService = field.context['api'];
-                    let tableBlock = field.get(['@table-block']);
+                    const tableBlock = field.get(['@table-block']);
                     tableBlock!.props.update((a) => {
                       return {
                         ...a,
@@ -709,7 +708,7 @@ export const NodeItemPageDefine = v.pipe(
   actions.hooks.merge({
     allFieldsResolved: (field) => {
       field.injector.get(TableExpandService).init({ _multiple: true, compareWith: deepEqual });
-      let sort = field.injector.get(SortService);
+      const sort = field.injector.get(SortService);
       sort.sortList.set(['createdAt', 'lastSeen', 'givenName', 'id']);
       sort.setInitValue({
         createdAt: -1,
@@ -719,14 +718,15 @@ export const NodeItemPageDefine = v.pipe(
       });
       field.injector.get(CheckboxService).init();
 
-      let api = field.injector.get(ApiService);
+      const api = field.injector.get(ApiService);
+      field.injector.get(TableResourceService).setParams('page', { size: 10, index: 0 });
       field.injector.get(TableResourceService).setRequest(
         localRequest(
           () => {
             return firstValueFrom(
               api.ListNodes().pipe(
                 map((item) => {
-                  let list = item.nodes ?? [];
+                  const list = item.nodes ?? [];
                   return [list.length, list] as const;
                 }),
               ),

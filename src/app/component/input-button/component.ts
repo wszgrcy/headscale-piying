@@ -1,10 +1,19 @@
-import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { ThemeService } from '@piying-lib/angular-daisyui/service';
 import { EventsDirective, AttributesDirective } from '@piying/view-angular';
 import { MergeClassPipe } from '@piying-lib/angular-daisyui/pipe';
 @Component({
   selector: 'app-input-button',
   templateUrl: './component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [EventsDirective, AttributesDirective, MergeClassPipe],
 })
 export class InputButtonNFCC {

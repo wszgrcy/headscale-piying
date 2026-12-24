@@ -1,4 +1,4 @@
-import { Component, computed, inject, viewChild } from '@angular/core';
+import { Component, computed, inject, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { MergeClassPipe } from '@piying-lib/angular-daisyui/pipe';
 import {
   AttributesDirective,
@@ -7,10 +7,10 @@ import {
 } from '@piying/view-angular';
 import { fieldControlStatusClass, getDeepError } from '@piying/view-angular-core';
 import clsx from 'clsx';
-import { summarize } from 'valibot';
 @Component({
   selector: 'app-validate-tooltip-wrapper',
   templateUrl: './component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AttributesDirective, InsertFieldDirective, MergeClassPipe],
 })
 export class ValidateTooltipbWC {

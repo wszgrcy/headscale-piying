@@ -1,4 +1,4 @@
-import { Component, forwardRef, signal } from '@angular/core';
+import { Component, forwardRef, signal, ChangeDetectionStrategy } from '@angular/core';
 import { BaseControl } from '@piying/view-angular';
 import { MatIconModule } from '@angular/material/icon';
 import { FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
@@ -6,6 +6,7 @@ import { FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
   selector: 'node-tag',
   templateUrl: './component.html',
   imports: [MatIconModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => NodeTagFCC), multi: true },
   ],

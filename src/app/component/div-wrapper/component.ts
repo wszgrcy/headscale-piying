@@ -1,4 +1,4 @@
-import { Component, viewChild } from '@angular/core';
+import { Component, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { AttributesDirective, EventsDirective, InsertFieldDirective } from '@piying/view-angular';
 
 @Component({
@@ -6,6 +6,7 @@ import { AttributesDirective, EventsDirective, InsertFieldDirective } from '@piy
   template: `<ng-template #templateRef let-attr="attributes" let-events="events">
     <div [attributes]="attr()" [events]="events()"><ng-container insertField></ng-container></div>
   </ng-template>`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AttributesDirective, InsertFieldDirective, EventsDirective],
 })
 export class DivWC {

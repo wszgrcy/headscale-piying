@@ -40,13 +40,12 @@ export const ACLPageDefine = v.object({
         v.title('Editor'),
       ),
     ]),
-    actions.inputs.patch({
-      isUnion: true,
-    }),
     actions.inputs.patchAsync({
       beforeChange: (field) => {
         return (index: number) => {
-          const control = (field.form.control as FieldLogicGroup).fixedControls$()[index];
+          const control = (field.form.control as unknown as FieldLogicGroup).fixedControls$()[
+            index
+          ];
           control.updateValue(field.form.control!.value$$());
         };
       },

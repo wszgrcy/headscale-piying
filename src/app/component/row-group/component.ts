@@ -1,10 +1,11 @@
-import { Component, input, viewChild } from '@angular/core';
+import { Component, input, viewChild, ChangeDetectionStrategy } from '@angular/core';
 import { PiyingViewGroupBase, PiyingView } from '@piying/view-angular';
 import { MatIconModule } from '@angular/material/icon';
 import { NgTemplateOutlet } from '@angular/common';
 @Component({
   selector: 'app-row-group',
   templateUrl: './component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, NgTemplateOutlet],
 })
 export class RowGroupFGC extends PiyingViewGroupBase {

@@ -1,4 +1,12 @@
-import { Component, computed, forwardRef, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  forwardRef,
+  inject,
+  signal,
+  viewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { BaseControl, PI_VIEW_FIELD_TOKEN } from '@piying/view-angular';
 
@@ -8,6 +16,7 @@ import { MergeClassPipe } from '@piying-lib/angular-daisyui/pipe';
   selector: 'app-password-input',
   templateUrl: './component.html',
   imports: [FormsModule, MatIconModule, MergeClassPipe, MatIconModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,

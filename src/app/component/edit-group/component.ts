@@ -1,4 +1,12 @@
-import { Component, inject, input, signal, viewChild, WritableSignal } from '@angular/core';
+import {
+  Component,
+  inject,
+  input,
+  signal,
+  viewChild,
+  WritableSignal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { PiyingViewGroupBase, PiyingView, PI_INPUT_OPTIONS_TOKEN } from '@piying/view-angular';
 import { MatIconModule } from '@angular/material/icon';
 import { SelectorlessOutlet } from '@cyia/ngx-common/directive';
@@ -8,6 +16,7 @@ import { PurePipe } from '@cyia/ngx-common/pipe';
 @Component({
   selector: 'app-row-group',
   templateUrl: './component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MatIconModule, SelectorlessOutlet, NgTemplateOutlet, FormsModule, PurePipe],
 })
 export class EditGroupFGC extends PiyingViewGroupBase {
