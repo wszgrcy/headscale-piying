@@ -42,7 +42,9 @@ export const NodeRegistryDefine = v.pipe(
           actions.hooks.merge({
             allFieldsResolved: (field) => {
               const activatedRoute: ActivatedRoute = field.context['activatedRoute'];
-              field.form.control!.updateValue(activatedRoute.snapshot.params['key']);
+              setTimeout(() => {
+                field.form.control!.updateValue(activatedRoute.snapshot.params['key']);
+              }, 0);
             },
           }),
           v.title('key'),
