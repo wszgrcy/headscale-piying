@@ -1,0 +1,112 @@
+<ng-template #templateRef>
+  <div
+    class="flex flex-col w-96 max-w-[90vw] max-h-100 rounded-box border border-base-300 bg-base-100 shadow-lg overflow-hidden"
+  >
+    <div class="flex min-h-0 flex-1">
+      <!-- 左栏: 分类 -->
+      <ul
+        class="menu menu-sm flex-col flex-nowrap w-32 shrink-0 border-e border-base-300 bg-base-200/40 py-1.5 rounded-none overflow-auto"
+      >
+        @for (opt of categories(); track $index) {
+          <li>
+            <button
+              type="button"
+              (click)="pickCategory(opt)"
+              [class.menu-active]="
+                opt.value !== undefined ? selected() === opt.value : active() === opt
+              "
+              class="justify-between"
+            >
+              <span class="truncate">{{ opt.label ?? opt.value }}</span>
+              @if (opt.children || opt.children$$) {
+                <mat-icon class="micon-4 opacity-50">keyboard_arrow_right</mat-icon>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+
+      <!-- 右栏: 当前分类的条目 + 自定义输入 -->
+      <div class="flex-1 min-w-0 min-h-0 flex flex-col">
+        @if (active()) {
+          <div class="px-2 pt-2">
+            <input
+              type="text"
+              class="input input-sm w-full"
+              placeholder="filter..."
+              [ngModel]="query()"
+              (ngModelChange)="query.set($event)"
+            />
+          </div>
+          <ul class="menu menu-sm flex-col flex-nowrap max-h-56 min-h-24 overflow-auto">
+            @for (item of items(); track $index) {
+              <li>
+                <button
+                  type="button"
+                  (click)="selectItem(item)"
+                  [class.menu-active]="selected() === item.value"
+                >
+                  <span class="truncate">{{ item.label ?? item.value }}</span>
+                  @if (item.value && item.label && item.value !== item.label) {
+                    <span class="text-xs opacity-50 truncate">{{ item.value }}</span>
+                  }
+                </button>
+              </li>
+            } @empty {
+              <li class="px-3 py-3 text-xs opacity-50">no matching item</li>
+            }
+          </ul>
+          @if (showCustom()) {
+            <div class="border-t border-base-300 px-2 py-1.5">
+              <div class="flex items-center gap-1">
+                @if (customPrefix()) {
+                  <span class="text-xs opacity-60 shrink-0">{{ customPrefix() }}</span>
+                }
+                <input
+                  type="text"
+                  class="input input-sm grow"
+                  placeholder="custom..."
+                  [ngModel]="custom()"
+                  (ngModelChange)="custom.set($event)"
+                  (keydown.enter)="addCustom()"
+                />
+                <button
+                  type="button"
+                  class="btn btn-sm btn-ghost shrink-0"
+                  [disabled]="!canCustom()"
+                  (click)="addCustom()"
+                >
+                  <mat-icon class="micon-4">add</mat-icon>
+                </button>
+              </div>
+              @if (customError()) {
+                <div class="text-error text-xs px-1 pt-1 whitespace-pre-line">{{ customError() }}</div>
+              }
+            </div>
+          }
+        }
+      </div>
+    </div>
+
+    <!-- dst: 端口独立一栏, 先选主机后填端口, add 确认 -->
+    @if (usePort()) {
+      <div class="border-t border-base-300 px-2 py-2 flex items-center gap-2">
+        <input
+          type="text"
+          class="input input-sm w-36 shrink-0"
+          placeholder="port 如 22 / 80-85"
+          [ngModel]="port()"
+          (ngModelChange)="port.set($event)"
+          (keydown.enter)="add()"
+        />
+        @if (portError()) {
+          <span class="text-error text-xs shrink-0">{{ portError() }}</span>
+        }
+        <span class="grow text-sm font-mono truncate opacity-80">{{ composed() || '—' }}</span>
+        <button type="button" class="btn btn-sm btn-primary shrink-0" [disabled]="!canAdd()" (click)="add()">
+          add
+        </button>
+      </div>
+    }
+  </div>
+</ng-template>

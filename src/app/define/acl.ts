@@ -8,7 +8,7 @@ import {
   setAlias,
   setComponent,
 } from '@piying/view-angular-core';
-import { SourceOption } from '../component/source-list/type';
+import { SourceOption } from '../component/source-picker/type';
 import ms from 'ms';
 import { AclService } from '../component/wrapper/acl-service/service';
 import { computed } from '@angular/core';
@@ -50,7 +50,7 @@ function createSourceListDefine(
       ),
       content: v.pipe(
         v.any(),
-        setComponent('source-list'),
+        setComponent('source-picker'),
         actions.inputs.patch({
           usePort: usePort,
         }),
@@ -67,7 +67,7 @@ function getIpSource(service: AclService) {
   return {
     label: 'Ip',
     children$$: service.ipList$$,
-    define: v.pipe(v.string(), v.ip(), setComponent('source-input')),
+    define: v.pipe(v.string(), v.ip()),
   };
 }
 function getCidrSource(service: AclService) {
@@ -79,7 +79,6 @@ function getCidrSource(service: AclService) {
       v.check((value) => {
         return IP_CIDR_REGEX.test(value);
       }),
-      setComponent('source-input'),
     ),
   };
 }
@@ -88,7 +87,7 @@ function getTagSource(service: AclService) {
     label: 'Tag',
     prefix: 'tag:',
     children$$: service.tagList$$,
-    define: v.pipe(v.string(), setComponent('source-input')),
+    define: v.string(),
   };
 }
 const SrcList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] = (field) => {
@@ -190,7 +189,7 @@ const SSHUsersList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] 
     {
       label: 'User',
       children$$: service.username$$,
-      define: v.pipe(v.string(), setComponent('source-input')),
+      define: v.string(),
     },
     getTagSource(service),
     {

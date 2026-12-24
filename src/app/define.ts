@@ -18,8 +18,7 @@ import { ACLTxtEditorFCC } from './component/acl-text-editor/component';
 import { InputButtonNFCC } from './component/input-button/component';
 import { RowGroupFGC } from './component/row-group/component';
 import { ArrayGroupFGC } from './component/column-group/component';
-import { SourceListFCC } from './component/source-list';
-import { SourceInputFCC } from './component/source-input';
+import { SourcePickerFCC } from './component/source-picker';
 import { EditableBadgeFCC } from './component/edit-badge';
 import { EditableSelectFCC } from './component/select/component';
 import { EditGroupFGC } from './component/edit-group/component';
@@ -190,11 +189,8 @@ export const FieldGlobalConfig: PiViewConfig = {
     'input-button': {
       type: InputButtonNFCC,
     },
-    'source-list': {
-      type: SourceListFCC,
-    },
-    'source-input': {
-      actions: [setComponent(SourceInputFCC)],
+    'source-picker': {
+      type: SourcePickerFCC,
     },
     'theme-controller': {
       actions: [setComponent(ThemeControllerNFCC)],

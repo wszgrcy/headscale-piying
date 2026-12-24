@@ -30,10 +30,28 @@ export class ApiService {
     );
   }
 
-  DeleteApiKey(prefix: string) {
+  DeleteApiKey(prefix: string, params: { id?: string } = {}) {
     return this.#http.delete<
       paths['/api/v1/apikey/{prefix}']['delete']['responses']['200']['schema']
-    >(`${this.#ls.prefix$$()}/api/v1/apikey/${prefix}`);
+    >(`${this.#ls.prefix$$()}/api/v1/apikey/${prefix}`, { params });
+  }
+
+  AuthRegister(body: paths['/api/v1/auth/register']['post']['parameters']['body']['body']) {
+    return this.#http.post<
+      paths['/api/v1/auth/register']['post']['responses']['200']['schema']
+    >(`${this.#ls.prefix$$()}/api/v1/auth/register`, body);
+  }
+
+  AuthApprove(body: paths['/api/v1/auth/approve']['post']['parameters']['body']['body']) {
+    return this.#http.post<
+      paths['/api/v1/auth/approve']['post']['responses']['200']['schema']
+    >(`${this.#ls.prefix$$()}/api/v1/auth/approve`, body);
+  }
+
+  AuthReject(body: paths['/api/v1/auth/reject']['post']['parameters']['body']['body']) {
+    return this.#http.post<
+      paths['/api/v1/auth/reject']['post']['responses']['200']['schema']
+    >(`${this.#ls.prefix$$()}/api/v1/auth/reject`, body);
   }
 
   DebugCreateNode(body: paths['/api/v1/debug/node']['post']['parameters']['body']['body']) {
@@ -128,6 +146,12 @@ export class ApiService {
       `${this.#ls.prefix$$()}/api/v1/policy`,
       body,
     );
+  }
+
+  CheckPolicy(body: paths['/api/v1/policy/check']['post']['parameters']['body']['body']) {
+    return this.#http.post<
+      paths['/api/v1/policy/check']['post']['responses']['200']['schema']
+    >(`${this.#ls.prefix$$()}/api/v1/policy/check`, body);
   }
 
   ListPreAuthKeys() {

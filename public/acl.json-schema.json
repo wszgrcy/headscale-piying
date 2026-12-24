@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Tailscale ACL Policy Configuration",
-  "description": "Schema for Tailscale tailnet policy file (v2). Supports grants, ACLs, SSH, postures, tags, autoApprovers, tests, sshTests, and more. Grants are the recommended approach.",
+  "description": "Schema for Tailscale/headscale tailnet policy file (v2). Supports grants, acls, nodeAttrs, ssh, hosts, groups, tagOwners, autoApprovers, tests, sshTests. Grants are the recommended approach. '#' prefixed metadata fields are allowed anywhere.",
   "type": "object",
   "properties": {
     "acls": {
@@ -51,6 +51,124 @@
             ]
           }
         },
+        "patternProperties": {
+          "^#": {}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 0
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "src",
+          "dst"
+        ],
+        "properties": {
+          "src": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "dst": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "ip": {
+            "description": "IP protocol/port grants, e.g. \"tcp:443\", \"*\"",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "app": {
+            "description": "Capability grants, keyed by capability name (e.g. \"cap:ssh\"), each with an array of allowed values",
+            "type": "object",
+            "additionalProperties": {
+              "type": "array"
+            },
+            "minProperties": 1
+          },
+          "via": {
+            "description": "Router tags used to reach the destination (via routing)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "required": [
+                  "ip"
+                ]
+              },
+              {
+                "required": [
+                  "app"
+                ]
+              }
+            ]
+          },
+          {
+            "required": [
+              "via"
+            ]
+          }
+        ],
+        "patternProperties": {
+          "^#": {}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 0
+    },
+    "nodeAttrs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "attr": {
+            "description": "Node attributes, e.g. \"snat\", \"allow-single-host-routes\", tag names or capabilities",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "ipPool": {
+            "description": "Address pools (CIDR ranges) to allocate node addresses from",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "patternProperties": {
+          "^#": {}
+        },
         "additionalProperties": false
       },
       "minItems": 0
@@ -95,7 +213,18 @@
           },
           "checkPeriod": {
             "type": "string"
+          },
+          "acceptEnv": {
+            "description": "Environment variables to allow forwarding into SSH sessions (requires Tailscale >= 1.104.4)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 0
           }
+        },
+        "patternProperties": {
+          "^#": {}
         },
         "additionalProperties": false
       },
@@ -152,9 +281,97 @@
           "minItems": 1
         }
       },
+      "patternProperties": {
+        "^#": {}
+      },
       "additionalProperties": false,
       "minProperties": 0
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "src"
+        ],
+        "properties": {
+          "src": {
+            "type": "string"
+          },
+          "proto": {
+            "type": "string"
+          },
+          "accept": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "deny": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "patternProperties": {
+          "^#": {}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 0
+    },
+    "sshTests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "src",
+          "dst"
+        ],
+        "properties": {
+          "src": {
+            "type": "string"
+          },
+          "dst": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "accept": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "deny": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "check": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "patternProperties": {
+          "^#": {}
+        },
+        "additionalProperties": false
+      },
+      "minItems": 0
+    },
+    "randomizeClientPort": {
+      "type": "boolean"
     }
+  },
+  "patternProperties": {
+    "^#": {}
   },
   "additionalProperties": false,
   "examples": [
@@ -172,6 +389,16 @@
           ]
         }
       ],
+      "nodeAttrs": [
+        {
+          "target": [
+            "tag:prod"
+          ],
+          "attr": [
+            "snat"
+          ]
+        }
+      ],
       "ssh": [
         {
           "action": "check",
@@ -183,7 +410,8 @@
           ],
           "users": [
             "autogroup:nonroot"
-          ]
+          ],
+          "checkPeriod": "12h"
         }
       ],
       "hosts": {
@@ -196,21 +424,45 @@
         ]
       },
       "tagOwners": {
-        "tag:webserver": [],
         "tag:prod": [
-          "group:sre"
+          "group:engineering"
         ]
       },
       "autoApprovers": {
         "routes": {
           "192.168.1.0/24": [
-            "group:network-admin"
+            "group:engineering"
           ]
         },
         "exitNode": [
           "tag:exit-node-allowed"
         ]
-      }
+      },
+      "tests": [
+        {
+          "src": "alice@example.com",
+          "accept": [
+            "tag:webserver:443"
+          ],
+          "deny": [
+            "tag:webserver:80"
+          ]
+        }
+      ],
+      "sshTests": [
+        {
+          "src": "alice@example.com",
+          "dst": [
+            "tag:webserver"
+          ],
+          "accept": [
+            "root"
+          ],
+          "deny": [
+            "autogroup:nonroot"
+          ]
+        }
+      ]
     }
   ]
 }

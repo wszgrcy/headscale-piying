@@ -33,6 +33,7 @@ import { deepEqual } from 'fast-equals';
 const newDate = new Date();
 const ExpireNodeDefine = v.pipe(
   v.object({
+    disableExpiry: v.pipe(v.optional(v.boolean(), false), v.title('never expire')),
     expiry: v.pipe(
       v.optional(v.string(), newDate.toISOString()),
       setComponent('date'),
@@ -268,13 +269,13 @@ export const NodeItemPageDefine = v.pipe(
                 },
               },
               expiry: {
-                head: 'expiry',
+                head: 'valid',
                 body: (data: NodeItem) => {
                   if (!data.expiry) {
                     return '✔️';
                   }
-                  const icon = timeCompare(data.expiry!) ? '✔️' : '❌';
-                  return `${icon}${formatDatetimeToStr(data.expiry)}`;
+                  const icon = timeCompare(data.expiry) ? '✔️' : '❌';
+                  return `${icon} ${formatDatetimeToStr(data.expiry)}`;
                 },
               },
               online: {
@@ -367,7 +368,14 @@ export const NodeItemPageDefine = v.pipe(
                               schema: v.pipe(ExpireNodeDefine),
                               applyValue: async (value) => {
                                 const api: ApiService = field.context['api'];
-                                await firstValueFrom(api.ExpireNode(item.id!, value));
+                                await firstValueFrom(
+                                  api.ExpireNode(
+                                    item.id!,
+                                    value.disableExpiry
+                                      ? { disableExpiry: true }
+                                      : { expiry: value.expiry },
+                                  ),
+                                );
                                 field.injector.get(TableResourceService).needUpdate();
                               },
                             });

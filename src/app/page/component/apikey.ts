@@ -143,7 +143,9 @@ export const ApiKeyPageDefine = v.pipe(
                           return async () => {
                             const api: ApiService = field.context['api'];
                             const item = field.context['item$']() as ApiKey;
-                            await firstValueFrom(api.DeleteApiKey(item.prefix!.slice(0, -3)));
+                            await firstValueFrom(
+                              api.DeleteApiKey(item.prefix!.slice(0, -3), { id: item.id }),
+                            );
                             field.injector.get(TableResourceService).needUpdate();
                           };
                         },

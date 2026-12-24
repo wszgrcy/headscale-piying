@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, resource } from '@angular/core';
 import { ApiService } from './api.service';
 import { firstValueFrom, map } from 'rxjs';
-import { SourceOption } from '../component/source-list/type';
+import { SourceOption } from '../component/source-picker/type';
 
 @Injectable({
   providedIn: 'root',

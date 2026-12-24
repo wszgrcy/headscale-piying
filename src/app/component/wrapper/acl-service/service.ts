@@ -1,7 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { PI_VIEW_FIELD_TOKEN } from '@piying/view-angular';
 import { AclSourceService } from '../../../service/acl-source.service';
-import { SourceOption } from '../../source-list/type';
+import { SourceOption } from '../../source-picker/type';
 
 @Injectable()
 export class AclService {

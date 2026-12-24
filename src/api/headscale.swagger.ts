@@ -14,6 +14,15 @@ export interface paths {
   '/api/v1/apikey/{prefix}': {
     delete: operations['HeadscaleService_DeleteApiKey'];
   };
+  '/api/v1/auth/approve': {
+    post: operations['HeadscaleService_AuthApprove'];
+  };
+  '/api/v1/auth/register': {
+    post: operations['HeadscaleService_AuthRegister'];
+  };
+  '/api/v1/auth/reject': {
+    post: operations['HeadscaleService_AuthReject'];
+  };
   '/api/v1/debug/node': {
     post: operations['HeadscaleService_DebugCreateNode'];
   };
@@ -48,6 +57,9 @@ export interface paths {
   '/api/v1/policy': {
     get: operations['HeadscaleService_GetPolicy'];
     put: operations['HeadscaleService_SetPolicy'];
+  };
+  '/api/v1/policy/check': {
+    post: operations['HeadscaleService_CheckPolicy'];
   };
   '/api/v1/preauthkey': {
     get: operations['HeadscaleService_ListPreAuthKeys'];
@@ -96,9 +108,28 @@ export interface definitions {
     /** Format: date-time */
     lastSeen?: string;
   };
+  v1AuthApproveRequest: {
+    authId?: string;
+  };
+  v1AuthApproveResponse: { [key: string]: unknown };
+  v1AuthRegisterRequest: {
+    user?: string;
+    authId?: string;
+  };
+  v1AuthRegisterResponse: {
+    node?: definitions['v1Node'];
+  };
+  v1AuthRejectRequest: {
+    authId?: string;
+  };
+  v1AuthRejectResponse: { [key: string]: unknown };
   v1BackfillNodeIPsResponse: {
     changes?: string[];
   };
+  v1CheckPolicyRequest: {
+    policy?: string;
+  };
+  v1CheckPolicyResponse: { [key: string]: unknown };
   v1CreateApiKeyRequest: {
     /** Format: date-time */
     expiration?: string;
@@ -268,6 +299,74 @@ export interface definitions {
 }
 
 export interface operations {
+  HeadscaleService_AuthRegister: {
+    parameters: {
+      body: {
+        body: definitions['v1AuthRegisterRequest'];
+      };
+    };
+    responses: {
+      /** A successful response. */
+      200: {
+        schema: definitions['v1AuthRegisterResponse'];
+      };
+      /** An unexpected error response. */
+      default: {
+        schema: definitions['rpcStatus'];
+      };
+    };
+  };
+  HeadscaleService_AuthApprove: {
+    parameters: {
+      body: {
+        body: definitions['v1AuthApproveRequest'];
+      };
+    };
+    responses: {
+      /** A successful response. */
+      200: {
+        schema: definitions['v1AuthApproveResponse'];
+      };
+      /** An unexpected error response. */
+      default: {
+        schema: definitions['rpcStatus'];
+      };
+    };
+  };
+  HeadscaleService_AuthReject: {
+    parameters: {
+      body: {
+        body: definitions['v1AuthRejectRequest'];
+      };
+    };
+    responses: {
+      /** A successful response. */
+      200: {
+        schema: definitions['v1AuthRejectResponse'];
+      };
+      /** An unexpected error response. */
+      default: {
+        schema: definitions['rpcStatus'];
+      };
+    };
+  };
+  HeadscaleService_CheckPolicy: {
+    parameters: {
+      body: {
+        body: definitions['v1CheckPolicyRequest'];
+      };
+    };
+    responses: {
+      /** A successful response. */
+      200: {
+        schema: definitions['v1CheckPolicyResponse'];
+      };
+      /** An unexpected error response. */
+      default: {
+        schema: definitions['rpcStatus'];
+      };
+    };
+  };
   HeadscaleService_ListApiKeys: {
     responses: {
       /** A successful response. */
@@ -476,6 +575,10 @@ export interface operations {
       };
       query: {
         expiry?: string;
+        /**
+         * When true, sets expiry to null (node will never expire).
+         */
+        disableExpiry?: boolean;
       };
     };
     responses: {

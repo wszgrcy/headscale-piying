@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   _PiResolvedCommonViewFieldConfig,
   FieldLogicGroup,
@@ -11,6 +12,14 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../service/api.service';
 import { ACLSchema } from '../../define/acl';
 import { ToastService } from '../../service/toast.service';
+function getErrorMessage(e: unknown): string {
+  if (e instanceof HttpErrorResponse) {
+    const err = e.error as { message?: string } | null;
+    return err?.message || `${e.status} ${e.statusText}`;
+  }
+  return e instanceof Error ? e.message : String(e);
+}
+
 async function requestACL(field: _PiResolvedCommonViewFieldConfig) {
   const api = field.context['api'] as ApiService;
 
@@ -76,12 +85,20 @@ export const ACLPageDefine = v.object({
           clicked: (field) => {
             return async () => {
               const api = field.context['api'] as ApiService;
+              const toast = field.context['toast'] as ToastService;
               const editorField = field.get(['@aclContent'])!;
               const content = editorField.form.control!.value;
+              const policy = JSON.stringify(content);
 
-              await firstValueFrom(api.SetPolicy({ policy: JSON.stringify(content) }));
-              const dialog = field.context['toast'] as ToastService;
-              dialog.add('update ACL success', { type: 'success' });
+              try {
+                await firstValueFrom(api.CheckPolicy({ policy }));
+              } catch (e) {
+                toast.add(`Policy check failed: ${getErrorMessage(e)}`, { type: 'error' });
+                return;
+              }
+
+              await firstValueFrom(api.SetPolicy({ policy }));
+              toast.add('update ACL success', { type: 'success' });
             };
           },
         }),
