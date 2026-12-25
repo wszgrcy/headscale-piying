@@ -4,6 +4,22 @@ on:
   push:
     branches:
       - 'master'
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'build/**'
+      - 'angular.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'tsconfig.app.json'
+      - '.postcssrc.json'
+      - 'dockerfile'
+      - '.github/workflows/docker-build.yml'
+
+concurrency:
+  group: docker-build
+  cancel-in-progress: true
 
 jobs:
   main:
