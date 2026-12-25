@@ -30,7 +30,7 @@ jobs:
           cp headscale ~/hs-test/headscale
 
       - name: Start headscale (policy.mode=database)
-        working-directory: $HOME/hs-test
+        working-directory: ${{ env.HOME }}/hs-test
         run: |
           cat > config.yaml <<'EOF'
           server_url: http://127.0.0.1:8080
@@ -69,7 +69,7 @@ jobs:
           echo "headscale failed to start"; cat hs.log; exit 1
 
       - name: Create apikey and user alice
-        working-directory: $HOME/hs-test
+        working-directory: ${{ env.HOME }}/hs-test
         run: |
           ./headscale -c config.yaml apikeys create -e 1h | tail -1 > apikey.txt
           echo "E2E_API_KEY=$(cat apikey.txt)" >> "$GITHUB_ENV"
@@ -97,5 +97,5 @@ jobs:
 
       - name: Dump headscale log on failure
         if: failure()
-        working-directory: $HOME/hs-test
+        working-directory: ${{ env.HOME }}/hs-test
         run: cat hs.log
