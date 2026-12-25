@@ -48,8 +48,12 @@ jobs:
               path: db.sqlite
           derp:
             server:
-              enabled: false
-            update_check: true
+              enabled: true
+              region_id: 999
+              region_code: "hs-test"
+              region_name: "hs-test"
+              stun_listen_addr: "127.0.0.1:3478"
+            update_check: false
           policy:
             mode: database
           dns:
