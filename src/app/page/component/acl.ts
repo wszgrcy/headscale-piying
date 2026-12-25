@@ -20,6 +20,34 @@ function getErrorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** v1 策略引擎遗留顶层键, v0.29 的 v2 引擎会直接拒绝, 提前给出可读提示 */
+const LEGACY_POLICY_KEYS = [
+  'routes',
+  'exitNode',
+  'src_ports',
+  'derpMap',
+  'derp',
+  'dns',
+  'paths',
+  'roles',
+  'oidcIssuers',
+];
+
+function getPolicyString(field: _PiResolvedCommonViewFieldConfig): string {
+  const editorField = field.get(['@aclContent'])!;
+  const content = editorField.form.control!.value;
+  return JSON.stringify(content);
+}
+
+function findLegacyKeys(policy: string): string[] {
+  try {
+    const obj = JSON.parse(policy) as Record<string, unknown>;
+    return LEGACY_POLICY_KEYS.filter((key) => key in obj);
+  } catch {
+    return [];
+  }
+}
+
 async function requestACL(field: _PiResolvedCommonViewFieldConfig) {
   const api = field.context['api'] as ApiService;
 
@@ -77,6 +105,37 @@ export const ACLPageDefine = v.object({
           },
         }),
       ),
+      check: v.pipe(
+        NFCSchema,
+        setComponent('button'),
+        actions.inputs.patch({ content: 'check', color: 'accent' }),
+        actions.inputs.patchAsync({
+          clicked: (field) => {
+            return async () => {
+              const api = field.context['api'] as ApiService;
+              const toast = field.context['toast'] as ToastService;
+              const policy = getPolicyString(field);
+
+              const legacy = findLegacyKeys(policy);
+              if (legacy.length) {
+                toast.add(
+                  `Policy check failed: legacy key(s) ${legacy.join(', ')} are not supported by headscale v0.29 policy v2`,
+                  { type: 'error' },
+                );
+                return;
+              }
+
+              try {
+                await firstValueFrom(api.CheckPolicy({ policy }));
+              } catch (e) {
+                toast.add(`Policy check failed: ${getErrorMessage(e)}`, { type: 'error' });
+                return;
+              }
+              toast.add('Policy check passed', { type: 'success' });
+            };
+          },
+        }),
+      ),
       submit: v.pipe(
         NFCSchema,
         setComponent('input-button'),
@@ -86,9 +145,16 @@ export const ACLPageDefine = v.object({
             return async () => {
               const api = field.context['api'] as ApiService;
               const toast = field.context['toast'] as ToastService;
-              const editorField = field.get(['@aclContent'])!;
-              const content = editorField.form.control!.value;
-              const policy = JSON.stringify(content);
+              const policy = getPolicyString(field);
+
+              const legacy = findLegacyKeys(policy);
+              if (legacy.length) {
+                toast.add(
+                  `Policy rejected: legacy key(s) ${legacy.join(', ')} are not supported by headscale v0.29 policy v2`,
+                  { type: 'error' },
+                );
+                return;
+              }
 
               try {
                 await firstValueFrom(api.CheckPolicy({ policy }));

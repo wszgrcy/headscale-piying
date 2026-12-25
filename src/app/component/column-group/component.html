@@ -1,9 +1,18 @@
 <ng-template #templateRef let-attr="attributes" let-events="events">
   <div class="flex gap-2">
-    @for (field of children$$(); track field.id || $index) {
-      <ng-container
-        *ngTemplateOutlet="fieldTemplateRef; context: { $implicit: field }"
-      ></ng-container>
+    @for (field of children$$(); track field.id || $index; let i = $index) {
+      <span class="flex items-center gap-0.5">
+        <ng-container
+          *ngTemplateOutlet="fieldTemplateRef; context: { $implicit: field }"
+        ></ng-container>
+        <button
+          type="button"
+          class="btn btn-circle btn-error btn-xs btn-ghost"
+          (click)="removeItem(i)"
+        >
+          <mat-icon class="micon-4">close</mat-icon>
+        </button>
+      </span>
     }
 
     <ng-container

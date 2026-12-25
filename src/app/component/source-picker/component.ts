@@ -117,14 +117,17 @@ export class SourcePickerFCC extends BaseControl {
     }
     return isValidPortSpec(p) ? '' : 'invalid port';
   });
-  /** 组合出的最终值: host[:port] */
+  /** 组合出的最终值: host:port。v2 后端要求 acl dst 必须带端口, 端口留空时为 host:*;
+   * IPv6(含 CIDR)必须方括号包裹: [fd00::1]:22 / [fd00::/48]:80-443 */
   composed = computed(() => {
     const host = this.selected();
     if (!host) {
       return '';
     }
+    const isIPv6 = host.indexOf(':') !== -1 && host.indexOf(':') !== host.lastIndexOf(':');
+    const hostPart = isIPv6 && !host.startsWith('[') ? `[${host}]` : host;
     const p = this.port().trim();
-    return p ? `${host}:${p}` : host;
+    return `${hostPart}:${p || '*'}`;
   });
   canAdd = computed(() => !!this.composed() && !this.portError());
 

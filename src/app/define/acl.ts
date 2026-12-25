@@ -106,8 +106,12 @@ const SrcList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] = (fi
     getTagSource(service),
     {
       label: 'Autogroup',
-      // 根据后面的定义
-      children: [{ value: 'autogroup:member' }, { value: 'autogroup:tagged' }],
+      // src 允许: member/tagged/danger-all (v2: validateAutogroupForSrc)
+      children: [
+        { value: 'autogroup:member' },
+        { value: 'autogroup:tagged' },
+        { value: 'autogroup:danger-all' },
+      ],
     },
   ];
 };
@@ -139,57 +143,59 @@ const DstList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] = (fi
     getTagSource(service),
     {
       label: 'Autogroup',
-      // 根据后面的定义
+      // v2 dst 仅接受: internet/member/tagged/self
       children: [
-        'internet',
-        'monitoring',
-        'self',
-        'member',
-        'admin',
-        'network-admin',
-        'it-admin',
-        'billing-admin',
-        'auditor',
-        'owner',
-      ].map((item) => {
-        return {
-          value: `autogroup:${item}`,
-        };
-      }),
+        { value: 'autogroup:internet' },
+        { value: 'autogroup:member' },
+        { value: 'autogroup:tagged' },
+        { value: 'autogroup:self' },
+      ],
     },
   ];
 };
 
 const SSHSrcList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] = (field) => {
   const service = field.injector.get(AclService);
+  // v2 ssh src 允许 Username/Group/Tag/AutoGroup (types.go SSHSrcAliases.UnmarshalJSON)
   return [
     { label: 'User', children$$: service.users$$ },
+    { label: 'Group', children$$: service.groups$$ },
     getTagSource(service),
     {
       label: 'Autogroup',
-      children: [{ value: 'autogroup:self' }],
+      // v2 ssh src 仅接受 member/tagged (self 是 dst 专用)
+      children: [{ value: 'autogroup:member' }, { value: 'autogroup:tagged' }],
     },
   ];
 };
 const SSHDstList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] = (field) => {
   const service = field.injector.get(AclService);
+  // v2 ssh dst 仅接受 User/Tag/Autogroup, Host 会被后端拒绝 (ErrSSHDestinationHostAlias)
   return [
     { label: 'User', children$$: service.users$$ },
     getTagSource(service),
     {
       label: 'Autogroup',
-      children: [{ value: 'autogroup:member' }],
+      // v2 ssh dst 接受 member/tagged/self
+      children: [
+        { value: 'autogroup:member' },
+        { value: 'autogroup:tagged' },
+        { value: 'autogroup:self' },
+      ],
     },
   ];
 };
 const SSHUsersList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] = (field) => {
   const service = field.injector.get(AclService);
   return [
-    { value: '*', label: 'Any' },
     {
       label: 'User',
       children$$: service.username$$,
-      define: v.string(),
+      // v2 移除了 "*" 通配用户
+      define: v.pipe(
+        v.string(),
+        v.check((item) => item !== '*', 'wildcard "*" is not supported as ssh user, list users explicitly'),
+      ),
     },
     getTagSource(service),
     {
@@ -216,6 +222,9 @@ export const ACLSchema = v.pipe(
               v.check((item) => {
                 return !item.includes('@');
               }, 'The human-friendly hostname cannot include the character @.'),
+              v.check((item) => {
+                return !item.includes(':');
+              }, 'The human-friendly hostname cannot include the character : (IPv6 hosts are not allowed).'),
             ),
             v.pipe(
               v.union([IpDefine, CidrDefine]),
@@ -325,6 +334,7 @@ export const ACLSchema = v.pipe(
                 v.union([
                   v.string(),
                   v.picklist([
+                    'icmp',
                     'igmp',
                     'ipv4',
                     'ip-in-ip',
@@ -336,6 +346,8 @@ export const ACLSchema = v.pipe(
                     'esp',
                     'ah',
                     'sctp',
+                    'ipv6-icmp',
+                    'fc',
                   ]),
                 ]),
               ),
@@ -346,6 +358,7 @@ export const ACLSchema = v.pipe(
                 inputEnable: true,
                 inputPlaceholder: 'Select Or Input',
                 options: [
+                  'icmp',
                   'igmp',
                   'ipv4',
                   'ip-in-ip',
@@ -357,6 +370,8 @@ export const ACLSchema = v.pipe(
                   'esp',
                   'ah',
                   'sctp',
+                  'ipv6-icmp',
+                  'fc',
                 ],
               }),
               actions.wrappers.set(['label-wrapper']),
@@ -443,9 +458,14 @@ export const ACLSchema = v.pipe(
               v.optional(
                 v.pipe(
                   v.string(),
-                  v.transform((value) => {
-                    return ms(value as ms.StringValue);
-                  }),
+                  // v2 后端按字符串解析: "always" 或 Go duration, 仅 action=check 合法, 上限 168h
+                  v.check((item) => {
+                    if (item === 'always') {
+                      return true;
+                    }
+                    const msValue = ms(item as ms.StringValue);
+                    return Number.isFinite(msValue) && msValue > 0 && msValue <= 168 * 3600 * 1000;
+                  }, 'duration like 24h (0 < d <= 168h) or "always"'),
                 ),
               ),
               v.title('checkPeriod'),
@@ -464,6 +484,11 @@ export const ACLSchema = v.pipe(
         v.record(
           v.pipe(
             v.string(),
+            // v2 要求 tag: 前缀后首字符为 ASCII 字母 (ErrTagNameMustStartWithLetter)
+            v.check(
+              (item) => /^[a-zA-Z]/.test(item),
+              'tag name must start with an ASCII letter',
+            ),
             v.transform((input) => {
               return `tag:${input}`;
             }),
