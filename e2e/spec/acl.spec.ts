@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { SEED_POLICY } from '../global-setup';
 import {
+  api,
   badgeItems,
   checkBtn,
   closeBtn,
@@ -14,6 +16,7 @@ import {
   overlay,
   pickerCategories,
   pickerCategory,
+  pickerItem,
   pickerTrigger,
   pickInto,
   portAddBtn,
@@ -372,5 +375,73 @@ test.describe('ACL 状态循环(反复增/删/改/同步)', () => {
     await expectVisible(fieldset(page, 'acls'));
     await expect(columnBox(fieldset(page, 'acls'), 'src')).toContainText('tag:app');
     await expect(columnBox(fieldset(page, 'acls'), 'src')).not.toContainText('bob@');
+  });
+
+  test('randomizeClientPort 勾选后 check 与 submit 落库', async ({ page }) => {
+    const rcp = page
+      .locator('label.label')
+      .filter({ hasText: /^randomizeClientPort/ })
+      .locator('xpath=following-sibling::input[@type="checkbox"]');
+    await expect(rcp).not.toBeChecked();
+    await rcp.check();
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'update ACL success'));
+    expect(JSON.parse(await getPolicy()).randomizeClientPort).toBe(true);
+  });
+
+  test('randomizeClientPort 从后端策略加载为勾选', async ({ page }) => {
+    const ctx = await api();
+    await ctx.put('/api/v1/policy', {
+      data: { policy: JSON.stringify({ ...JSON.parse(SEED_POLICY), randomizeClientPort: true }) },
+    });
+    await ctx.dispose();
+    await page.reload();
+    await expectVisible(fieldset(page, 'acls'));
+    const rcp = page
+      .locator('label.label')
+      .filter({ hasText: /^randomizeClientPort/ })
+      .locator('xpath=following-sibling::input[@type="checkbox"]');
+    await expect(rcp).toBeChecked();
+  });
+
+  test('nodeAttrs 新增条目 target/attr 并 check+submit 落库', async ({ page }) => {
+    const na = fieldset(page, 'nodeAttrs');
+    await rowAddBtn(na).click();
+
+    const target = columnBox(na, 'target');
+    await pickerTrigger(target).click();
+    await pickerCategory(page, 'Any').click();
+    await expect(target).toContainText('*');
+
+    const attr = columnBox(na, 'attr');
+    await pickerTrigger(attr).click();
+    await pickerCategory(page, 'Cap').click();
+    await pickerItem(page, 'randomize-client-port').click();
+    await expect(attr).toContainText('randomize-client-port');
+    // 自定义 cap (静态列表外的 nextdns:<profile> 类)
+    await pickerTrigger(attr).click();
+    await pickerCategory(page, 'Cap').click();
+    await customInput(page).fill('nextdns:abc123');
+    await customAddBtn(page).click();
+    await expect(attr).toContainText('nextdns:abc123');
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'update ACL success'));
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.nodeAttrs[0].target).toContain('*');
+    expect(policy.nodeAttrs[0].attr).toEqual(['randomize-client-port', 'nextdns:abc123']);
+  });
+
+  test('nodeAttrs target 的 Autogroup 分类不含 danger-all (后端会拒绝)', async ({ page }) => {
+    const na = fieldset(page, 'nodeAttrs');
+    await rowAddBtn(na).click();
+    await pickerTrigger(columnBox(na, 'target')).click();
+    await pickerCategory(page, 'Autogroup').click();
+    await expect(pickerItem(page, 'autogroup:member')).toBeVisible();
+    await expect(pickerItem(page, 'autogroup:danger-all')).toHaveCount(0);
   });
 });

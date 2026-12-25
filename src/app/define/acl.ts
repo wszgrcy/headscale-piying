@@ -204,6 +204,44 @@ const SSHUsersList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] 
     },
   ];
 };
+const NodeAttrTargetList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] = (field) => {
+  const service = field.injector.get(AclService);
+  // v2 nodeAttrs target 与 acls.src 同源, 但 autogroup 仅允许 member/tagged (validateAutogroupForNodeAttrs)
+  return [
+    { value: '*', label: 'Any' },
+    { label: 'User', children$$: service.users$$ },
+    { label: 'Group', children$$: service.groups$$ },
+    getIpSource(service),
+    getCidrSource(service),
+    {
+      label: 'Host',
+      children$$: service.hosts$$,
+    },
+    getTagSource(service),
+    {
+      label: 'Autogroup',
+      children: [{ value: 'autogroup:member' }, { value: 'autogroup:tagged' }],
+    },
+  ];
+};
+// tailscale.com/cap 下的常用能力短名, 支持 nextdns:<profile> 等自定义前缀, 所以允许自由输入
+const NODE_ATTR_CAP_OPTIONS = [
+  'randomize-client-port',
+  'disable-relay-server',
+  'disable-captive-portal-detection',
+  'magicdns-aaaa',
+  'nextdns:no-device-info',
+  'drive:share',
+  'drive:access',
+];
+const NodeAttrCapList: (field: _PiResolvedCommonViewFieldConfig) => SourceOption[] = () => [
+  {
+    label: 'Cap',
+    children: NODE_ATTR_CAP_OPTIONS.map((cap) => ({ value: cap })),
+    // 静态列表之外的自定义 cap (如 nextdns:abc123) 通过自定义输入进入
+    define: v.string(),
+  },
+];
 export const ACLSchema = v.pipe(
   v.looseObject({
     hosts: v.pipe(
@@ -565,6 +603,58 @@ export const ACLSchema = v.pipe(
         }),
       ),
       v.title('autoApprovers'),
+      actions.wrappers.patch(['fieldset']),
+      actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
+    ),
+    // v0.29 新增: 顶层开关, 给每个节点打上 randomize-client-port 能力 (客户端随机 WireGuard 源端口)
+    randomizeClientPort: v.pipe(
+      v.optional(v.boolean(), false),
+      v.title('randomizeClientPort'),
+      actions.wrappers.set(['label-wrapper']),
+      actions.props.patch({ labelPosition: 'left' }),
+    ),
+    // v0.29 新增: 按节点授予 tailscale 能力 (nodeAttrs), ipPool 等冷门字段请在 Editor 标签页手改 JSON
+    nodeAttrs: v.pipe(
+      v.optional(
+        v.array(
+          v.looseObject({
+            target: v.pipe(
+              v.array(v.pipe(v.string(), setComponent('editable-badge'))),
+              setComponent('column-group'),
+              actions.inputs.patch({
+                addDefine: createSourceListDefine(NodeAttrTargetList),
+              }),
+              actions.wrappers.set(['label-wrapper']),
+              actions.props.patch({
+                labelPosition: 'left',
+              }),
+              v.title('target'),
+            ),
+            attr: v.pipe(
+              v.array(v.pipe(v.string(), setComponent('editable-badge'))),
+              setComponent('column-group'),
+              actions.inputs.patch({
+                addDefine: createSourceListDefine(NodeAttrCapList),
+              }),
+              actions.wrappers.set(['label-wrapper']),
+              actions.props.patch({
+                labelPosition: 'left',
+              }),
+              v.title('attr'),
+            ),
+          }),
+        ),
+      ),
+      actions.inputs.patch({
+        defaultValue: () => {
+          return {
+            target: [],
+            attr: [],
+          };
+        },
+      }),
+      setComponent('row-group'),
+      v.title('nodeAttrs'),
       actions.wrappers.patch(['fieldset']),
       actions.class.top('bg-base-200 border-base-300 rounded-box w-xs border p-4'),
     ),
