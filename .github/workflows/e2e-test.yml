@@ -32,6 +32,17 @@ jobs:
       - name: Start headscale (policy.mode=database)
         working-directory: hs-test
         run: |
+          cat > derp.yaml <<'EOF'
+          regions:
+            999:
+              regionId: 999
+              regionCode: local
+              regionName: LocalTest
+              servers:
+                - name: d-local
+                  hostname: 127.0.0.1
+                  ipv4: 127.0.0.1
+          EOF
           cat > config.yaml <<'EOF'
           server_url: http://127.0.0.1:8080
           listen_addr: 127.0.0.1:8080
@@ -48,12 +59,10 @@ jobs:
               path: db.sqlite
           derp:
             server:
-              enabled: true
-              region_id: 999
-              region_code: "hs-test"
-              region_name: "hs-test"
-              stun_listen_addr: "127.0.0.1:3478"
+              enabled: false
             update_check: false
+            paths:
+              - derp.yaml
           policy:
             mode: database
           dns:
@@ -66,11 +75,11 @@ jobs:
           nohup ./headscale -c config.yaml serve > hs.log 2>&1 &
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:8080/health > /dev/null; then
-              echo "headscale is up"; exit 0
+              echo "headscale is up"; break
             fi
             sleep 1
           done
-          echo "headscale failed to start"; cat hs.log; exit 1
+          curl -sf http://127.0.0.1:8080/health > /dev/null || { echo "headscale failed to start"; cat hs.log; exit 1; }
 
       - name: Create apikey and user alice
         working-directory: hs-test
