@@ -1,7 +1,7 @@
 services:
   headscale-piying:
     # https://github.com/users/wszgrcy/packages/container/package/headscale-piying
-    image: ghcr.io/wszgrcy/headscale-piying:0.29.9-56
+    image: ghcr.io/wszgrcy/headscale-piying:0.29.9-59
     restart: unless-stopped
     container_name: headscale-piying
     networks:

@@ -1,7 +1,9 @@
 import * as v from 'valibot';
 import { NFCSchema, setAlias, setComponent } from '@piying/view-angular-core';
 import { actions } from '@piying/view-angular';
+import { Clipboard } from '@angular/cdk/clipboard';
 import { ApiService } from '../../service/api.service';
+import { ToastService } from '../../service/toast.service';
 import { firstValueFrom, map } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -59,6 +61,28 @@ export const NodeRegistryDefine = v.pipe(
     ),
     bottom: v.pipe(
       v.object({
+        copy: v.pipe(
+          NFCSchema,
+          setComponent('button'),
+          actions.inputs.patch({
+            content: { icon: { fontIcon: 'content_copy' }, title: 'copy' },
+            color: 'neutral',
+          }),
+          actions.inputs.patchAsync({
+            clicked: (field) => {
+              return () => {
+                const formField = field.get(['@form'])!;
+                const key: string = formField.form.control!.value['key'] ?? '';
+                const ok = field.injector.get(Clipboard).copy(key);
+                field.injector
+                  .get(ToastService)
+                  .add(ok ? 'Copy Success' : 'Copy Failed', {
+                    type: ok ? 'success' : 'error',
+                  });
+              };
+            },
+          }),
+        ),
         submit: v.pipe(
           NFCSchema,
           setComponent('input-button'),
@@ -85,6 +109,8 @@ export const NodeRegistryDefine = v.pipe(
           }),
         ),
       }),
+      actions.wrappers.set(['div']),
+      actions.class.top('flex gap-2 justify-end'),
     ),
   }),
   actions.wrappers.patch([
