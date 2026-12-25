@@ -35,7 +35,8 @@ http:
     headscale:
       loadBalancer:
         servers:
-          - url: 'https://your.web.site:4443/'
+          # plain HTTP inside the docker network; TLS is terminated by Traefik
+          - url: 'http://headscale:80/'
     headscale-piying:
       loadBalancer:
         servers:

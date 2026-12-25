@@ -1,4 +1,26 @@
 services:
+  headscale:
+    image: docker.io/headscale/headscale:0.29.9
+    restart: unless-stopped
+    container_name: headscale
+    command: serve
+    volumes:
+      - ./config:/etc/headscale:ro
+      - ./lib:/var/lib/headscale
+    tmpfs:
+      - /var/run/headscale
+    ports:
+      - "3478:3478/udp"
+      - "127.0.0.1:9090:9090"
+    networks:
+      - traefik
+    healthcheck:
+      test: ["CMD", "/ko-app/headscale", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
   headscale-piying:
     # https://github.com/users/wszgrcy/packages/container/package/headscale-piying
     image: ghcr.io/wszgrcy/headscale-piying:0.29.9-59
