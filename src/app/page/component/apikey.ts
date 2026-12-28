@@ -229,7 +229,7 @@ export const ApiKeyPageDefine = v.pipe(
         page: v.pipe(
           NFCSchema,
           setComponent('pagination'),
-          actions.class.top('mt-4 flex justify-end'),
+          actions.class.top('mt-4 flex max-w-full flex-wrap justify-end'),
           actions.inputs.patch({
             value: {
               size: 10,
@@ -251,7 +251,7 @@ export const ApiKeyPageDefine = v.pipe(
         ),
       }),
       actions.wrappers.set(['div']),
-      actions.class.top('flex justify-between items-center'),
+      actions.class.top('flex flex-wrap items-center justify-between gap-2'),
     ),
   }),
   actions.wrappers.set([{ type: 'loading-wrapper' }]),

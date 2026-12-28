@@ -18,8 +18,8 @@ export const StatusDefine = v.pipe(
       actions.wrappers.set(['label-wrapper', 'div']),
       actions.props.patch({ labelPosition: 'left' }),
 
-      actions.class.top('w-full *:last:w-full gap-4'),
-      actions.class.component('w-full'),
+      actions.class.top('w-full *:last:w-full gap-4 max-sm:flex-col max-sm:items-start'),
+      actions.class.component('w-full min-w-0 break-all'),
     ),
     apiKey: v.pipe(
       NFCSchema,
@@ -33,8 +33,8 @@ export const StatusDefine = v.pipe(
       v.title('apiKey'),
       actions.wrappers.set(['label-wrapper', 'div']),
       actions.props.patch({ labelPosition: 'left' }),
-      actions.class.top('w-full *:last:w-full gap-4'),
-      actions.class.component('w-full'),
+      actions.class.top('w-full *:last:w-full gap-4 max-sm:flex-col max-sm:items-start'),
+      actions.class.component('w-full min-w-0 break-all'),
     ),
     status: v.pipe(
       v.object({
@@ -43,7 +43,7 @@ export const StatusDefine = v.pipe(
           setComponent('common-data'),
           actions.wrappers.set(['label-wrapper', 'div']),
           actions.props.patch({ labelPosition: 'left' }),
-          actions.class.top('gap-4'),
+          actions.class.top('gap-4 max-sm:flex-col max-sm:items-start'),
 
           v.title('databaseConnectivity'),
           actions.inputs.patch({ content: '' }),
@@ -77,4 +77,5 @@ export const StatusDefine = v.pipe(
     ),
   }),
   actions.wrappers.set(['fieldset']),
+  actions.class.top('p-4 sm:p-6'),
 );

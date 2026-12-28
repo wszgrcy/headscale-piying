@@ -92,10 +92,10 @@ const FilterCondition = v.pipe(
       }),
       formConfig({ updateOn: 'submit' }),
       actions.wrappers.set(['div']),
-      actions.class.top('flex gap-4'),
+      actions.class.top('flex min-w-0 flex-col gap-4 max-sm:basis-full sm:flex-row'),
       setAlias('filterParams'),
     ),
-    __flex: v.pipe(NFCSchema, setComponent('div'), actions.class.top('flex-1')),
+    __flex: v.pipe(NFCSchema, setComponent('div'), actions.class.top('flex-1 max-sm:hidden')),
     reset: v.pipe(
       NFCSchema,
       setComponent('input-button'),
@@ -125,7 +125,7 @@ const FilterCondition = v.pipe(
     ),
   }),
   actions.wrappers.set(['div']),
-  actions.class.top('flex gap-2'),
+  actions.class.top('flex flex-wrap items-center gap-2'),
 );
 // todo dynamic
 const ROStrItemDefine = v.pipe(NFCSchema, setComponent('common-data'), ROSTRLabelWrapper);
@@ -682,7 +682,7 @@ export const NodeItemPageDefine = v.pipe(
         page: v.pipe(
           NFCSchema,
           setComponent('pagination'),
-          actions.class.top('mt-4 flex justify-end'),
+          actions.class.top('mt-4 flex max-w-full flex-wrap justify-end'),
           actions.inputs.patch({
             value: {
               size: 10,
@@ -704,7 +704,7 @@ export const NodeItemPageDefine = v.pipe(
         ),
       }),
       actions.wrappers.set(['div']),
-      actions.class.top('flex justify-between items-center'),
+      actions.class.top('flex flex-wrap items-center justify-between gap-2'),
     ),
   }),
   actions.wrappers.set([{ type: 'loading-wrapper' }]),

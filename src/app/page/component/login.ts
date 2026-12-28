@@ -6,6 +6,7 @@ export const LoginDefine = v.pipe(
     prefix: v.pipe(
       v.optional(v.string()),
       v.title('server_url'),
+      actions.props.patch({ labelPosition: 'top' }),
       actions.class.top('w-full *:last:w-full'),
       actions.class.component('w-full'),
     ),
@@ -13,6 +14,7 @@ export const LoginDefine = v.pipe(
       v.string(),
       setComponent('password'),
       v.title('apiKey'),
+      actions.props.patch({ labelPosition: 'top' }),
       actions.class.top('w-full *:last:w-full'),
       actions.class.component('w-full'),
     ),

@@ -56,4 +56,22 @@ textarea {
   @apply bg-base-100;
   @apply rounded-box;
   @apply shadow-xl;
+  max-width: min(100%, calc(100vw - 1.5rem));
+}
+
+body {
+  overflow-x: clip;
+}
+
+@media (max-width: 640px) {
+  .table :is(td, th) {
+    padding: 0.5rem 0.6rem;
+  }
+  .table td:not([colspan]),
+  .table th {
+    white-space: nowrap;
+  }
+  .modal-box {
+    max-width: calc(100vw - 1.5rem);
+  }
 }

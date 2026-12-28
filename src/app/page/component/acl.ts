@@ -56,121 +56,125 @@ async function requestACL(field: _PiResolvedCommonViewFieldConfig) {
   const editorField = field.get(['@aclContent'])!;
   editorField.form.control!.updateValue(JSON.parse(value.policy ?? '{}'));
 }
-export const ACLPageDefine = v.object({
-  acl: v.pipe(
-    v.union([
-      v.pipe(
-        ACLSchema,
-        v.title('View'),
-        actions.wrappers.patchAsync('div', [actions.class.component('*:w-full')]),
-      ),
-      v.pipe(
-        v.any(),
-        setComponent('acl-text-editor'),
-        setAlias('editor'),
-        actions.class.component('h-100'),
-        actions.hooks.merge({
-          allFieldsResolved: async (field) => {
-            requestACL(field);
-          },
-        }),
-        v.title('Editor'),
-      ),
-    ]),
-    actions.inputs.patchAsync({
-      beforeChange: (field) => {
-        return (index: number) => {
-          const control = (field.form.control as unknown as FieldLogicGroup).fixedControls$()[
-            index
-          ];
-          control.updateValue(field.form.control!.value$$());
-        };
-      },
-    }),
-    setAlias('aclContent'),
-    setComponent('tabs'),
-  ),
+export const ACLPageDefine = v.pipe(
+  v.object({
+    acl: v.pipe(
+      v.union([
+        v.pipe(
+          ACLSchema,
+          v.title('View'),
+          actions.wrappers.patchAsync('div', [actions.class.component('*:w-full')]),
+        ),
+        v.pipe(
+          v.any(),
+          setComponent('acl-text-editor'),
+          setAlias('editor'),
+          actions.class.component('h-100'),
+          actions.hooks.merge({
+            allFieldsResolved: async (field) => {
+              requestACL(field);
+            },
+          }),
+          v.title('Editor'),
+        ),
+      ]),
+      actions.inputs.patchAsync({
+        beforeChange: (field) => {
+          return (index: number) => {
+            const control = (field.form.control as unknown as FieldLogicGroup).fixedControls$()[
+              index
+            ];
+            control.updateValue(field.form.control!.value$$());
+          };
+        },
+      }),
+      setAlias('aclContent'),
+      setComponent('tabs'),
+    ),
 
-  bottom: v.pipe(
-    v.object({
-      reset: v.pipe(
-        NFCSchema,
-        setComponent('input-button'),
-        actions.inputs.patch({ type: 'reset', color: 'error' }),
-        actions.inputs.patchAsync({
-          clicked: (field) => {
-            return () => {
-              return requestACL(field);
-            };
-          },
-        }),
-      ),
-      check: v.pipe(
-        NFCSchema,
-        setComponent('button'),
-        actions.inputs.patch({ content: 'check', color: 'accent' }),
-        actions.inputs.patchAsync({
-          clicked: (field) => {
-            return async () => {
-              const api = field.context['api'] as ApiService;
-              const toast = field.context['toast'] as ToastService;
-              const policy = getPolicyString(field);
+    bottom: v.pipe(
+      v.object({
+        reset: v.pipe(
+          NFCSchema,
+          setComponent('input-button'),
+          actions.inputs.patch({ type: 'reset', color: 'error' }),
+          actions.inputs.patchAsync({
+            clicked: (field) => {
+              return () => {
+                return requestACL(field);
+              };
+            },
+          }),
+        ),
+        check: v.pipe(
+          NFCSchema,
+          setComponent('button'),
+          actions.inputs.patch({ content: 'check', color: 'accent' }),
+          actions.inputs.patchAsync({
+            clicked: (field) => {
+              return async () => {
+                const api = field.context['api'] as ApiService;
+                const toast = field.context['toast'] as ToastService;
+                const policy = getPolicyString(field);
 
-              const legacy = findLegacyKeys(policy);
-              if (legacy.length) {
-                toast.add(
-                  `Policy check failed: legacy key(s) ${legacy.join(', ')} are not supported by headscale v0.29 policy v2`,
-                  { type: 'error' },
-                );
-                return;
-              }
+                const legacy = findLegacyKeys(policy);
+                if (legacy.length) {
+                  toast.add(
+                    `Policy check failed: legacy key(s) ${legacy.join(', ')} are not supported by headscale v0.29 policy v2`,
+                    { type: 'error' },
+                  );
+                  return;
+                }
 
-              try {
-                await firstValueFrom(api.CheckPolicy({ policy }));
-              } catch (e) {
-                toast.add(`Policy check failed: ${getErrorMessage(e)}`, { type: 'error' });
-                return;
-              }
-              toast.add('Policy check passed', { type: 'success' });
-            };
-          },
-        }),
-      ),
-      submit: v.pipe(
-        NFCSchema,
-        setComponent('input-button'),
-        actions.inputs.patch({ type: 'submit', color: 'primary' }),
-        actions.inputs.patchAsync({
-          clicked: (field) => {
-            return async () => {
-              const api = field.context['api'] as ApiService;
-              const toast = field.context['toast'] as ToastService;
-              const policy = getPolicyString(field);
+                try {
+                  await firstValueFrom(api.CheckPolicy({ policy }));
+                } catch (e) {
+                  toast.add(`Policy check failed: ${getErrorMessage(e)}`, { type: 'error' });
+                  return;
+                }
+                toast.add('Policy check passed', { type: 'success' });
+              };
+            },
+          }),
+        ),
+        submit: v.pipe(
+          NFCSchema,
+          setComponent('input-button'),
+          actions.inputs.patch({ type: 'submit', color: 'primary' }),
+          actions.inputs.patchAsync({
+            clicked: (field) => {
+              return async () => {
+                const api = field.context['api'] as ApiService;
+                const toast = field.context['toast'] as ToastService;
+                const policy = getPolicyString(field);
 
-              const legacy = findLegacyKeys(policy);
-              if (legacy.length) {
-                toast.add(
-                  `Policy rejected: legacy key(s) ${legacy.join(', ')} are not supported by headscale v0.29 policy v2`,
-                  { type: 'error' },
-                );
-                return;
-              }
+                const legacy = findLegacyKeys(policy);
+                if (legacy.length) {
+                  toast.add(
+                    `Policy rejected: legacy key(s) ${legacy.join(', ')} are not supported by headscale v0.29 policy v2`,
+                    { type: 'error' },
+                  );
+                  return;
+                }
 
-              try {
-                await firstValueFrom(api.CheckPolicy({ policy }));
-              } catch (e) {
-                toast.add(`Policy check failed: ${getErrorMessage(e)}`, { type: 'error' });
-                return;
-              }
+                try {
+                  await firstValueFrom(api.CheckPolicy({ policy }));
+                } catch (e) {
+                  toast.add(`Policy check failed: ${getErrorMessage(e)}`, { type: 'error' });
+                  return;
+                }
 
-              await firstValueFrom(api.SetPolicy({ policy }));
-              toast.add('update ACL success', { type: 'success' });
-            };
-          },
-        }),
-      ),
-    }),
-    actions.wrappers.set(['div']),
-    actions.class.top('flex gap-2 justify-end'),
-  ),
-});
+                await firstValueFrom(api.SetPolicy({ policy }));
+                toast.add('update ACL success', { type: 'success' });
+              };
+            },
+          }),
+        ),
+      }),
+      actions.wrappers.set(['div']),
+      actions.class.top('flex flex-wrap gap-2 justify-end'),
+    ),
+  }),
+  actions.wrappers.set(['div']),
+  actions.class.top('p-2 sm:p-4'),
+);

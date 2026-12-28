@@ -74,11 +74,9 @@ export const NodeRegistryDefine = v.pipe(
                 const formField = field.get(['@form'])!;
                 const key: string = formField.form.control!.value['key'] ?? '';
                 const ok = field.injector.get(Clipboard).copy(key);
-                field.injector
-                  .get(ToastService)
-                  .add(ok ? 'Copy Success' : 'Copy Failed', {
-                    type: ok ? 'success' : 'error',
-                  });
+                field.injector.get(ToastService).add(ok ? 'Copy Success' : 'Copy Failed', {
+                  type: ok ? 'success' : 'error',
+                });
               };
             },
           }),
@@ -114,10 +112,13 @@ export const NodeRegistryDefine = v.pipe(
     ),
   }),
   actions.wrappers.patch([
-    { type: 'div', attributes: { class: 'h-full w-full flex items-center justify-center' } },
+    {
+      type: 'div',
+      attributes: { class: 'h-full w-full flex items-center justify-center p-4' },
+    },
     {
       type: 'fieldset',
-      attributes: { class: 'bg-base-200 border-base-300 rounded-box  border p-4  w-lg' },
+      attributes: { class: 'bg-base-200 border-base-300 rounded-box  border p-4  w-lg max-w-full' },
     },
   ]),
   v.title('Register Node'),

@@ -1,7 +1,7 @@
 <router-outlet></router-outlet>
 <div class="toast toast-top toast-end z-10">
   @for (item of list$$(); track $index) {
-    <div class="alert alert-{{ item.type }} w-100 break-all gap-1">
+    <div class="alert alert-{{ item.type }} w-100 max-w-[calc(100vw-2rem)] break-all gap-1">
       <span>{{ item.message }}</span>
       <button
         class="btn btn-circle btn-ghost btn-xs tooltip"

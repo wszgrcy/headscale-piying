@@ -61,7 +61,7 @@ export const MainPage = v.pipe(
   }),
   setComponent('drawer'),
   actions.inputs.patch({
-    contentClass: 'flex flex-col *:last:flex-1',
+    contentClass: 'flex flex-col min-w-0 *:last:flex-1 *:last:min-w-0',
   }),
   actions.class.top('lg:drawer-open'),
 );

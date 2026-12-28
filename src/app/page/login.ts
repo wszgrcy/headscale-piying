@@ -12,8 +12,8 @@ export const LoginPageDefine = v.pipe(
         },
       }),
     ),
-    __login: v.pipe(LoginDefine, actions.class.top('max-w-[50vw] w-full')),
+    __login: v.pipe(LoginDefine, actions.class.top('w-full max-w-md lg:max-w-[50vw]')),
   }),
   actions.wrappers.set(['div']),
-  actions.class.top('flex items-center justify-center h-full flex-col'),
+  actions.class.top('flex items-center justify-center h-full flex-col p-4 max-sm:justify-start'),
 );
