@@ -32,6 +32,8 @@ test.beforeEach(async ({ page }) => {
   await resetPolicyToSeed();
   await login(page);
   await page.goto('/dashboard/acl');
+  // 默认标签是 Graph(union 首项), 本文件全部面向 View 表单, 显式切换
+  await page.getByRole('tab', { name: 'View' }).click();
   await expectVisible(fieldset(page, 'acls'));
 });
 
@@ -116,11 +118,7 @@ test.describe('ACL 页面', () => {
     const addBtn = groups.locator('button.btn-circle:not(.btn-xs)').last();
     const pickAlice = async () => {
       await groups.locator('.cdk-menu-trigger').last().click();
-      await overlay(page)
-        .locator('li button')
-        .filter({ hasText: 'alice' })
-        .first()
-        .click();
+      await overlay(page).locator('li button').filter({ hasText: 'alice' }).first().click();
     };
 
     await pickAlice();
@@ -162,6 +160,12 @@ test.describe('ACL 页面', () => {
     await pickInto(page, src, { category: 'User', item: 'alice' });
     await expect(src).toContainText('alice@');
     await page.locator('input[type=reset]').click();
+    // reset 会把 union tab 落回首项(Graph), 且直接点 View 无效(库 tabs 与原生 reset 的怪癖),
+    // 需先点一次 Graph 再回 View
+    await page.waitForTimeout(300);
+    await page.getByRole('tab', { name: 'Graph' }).click();
+    await page.getByRole('tab', { name: 'View' }).click();
+    await expectVisible(fieldset(page, 'acls'));
     await expect(src).not.toContainText('alice@');
   });
 
@@ -188,7 +192,13 @@ test.describe('ACL 页面', () => {
     const newOwners = columnBox(tagOwners, 'owners').last();
     await pickerTrigger(newOwners).click();
     await pickerCategory(page, 'User').click();
-    await page.locator('.cdk-overlay-pane').locator('ul.menu').nth(1).locator('li button').filter({ hasText: 'alice' }).click();
+    await page
+      .locator('.cdk-overlay-pane')
+      .locator('ul.menu')
+      .nth(1)
+      .locator('li button')
+      .filter({ hasText: 'alice' })
+      .click();
     await expect(newOwners).toContainText('alice@');
     await rowAddBtn(tagOwners).click();
     await expectVisible(tagOwners.getByText('tag:web'));
@@ -245,10 +255,7 @@ test.describe('ACL 页面', () => {
     const editor = page.locator('.monaco-editor');
     await expectVisible(editor);
 
-    await setEditorValue(
-      page,
-      '{"acls":[{"action":"accept","src":["tag:ghost"],"dst":["*:*"]}]}',
-    );
+    await setEditorValue(page, '{"acls":[{"action":"accept","src":["tag:ghost"],"dst":["*:*"]}]}');
     await checkBtn(page).click();
     await expectVisible(toastError(page, /tag not found/i));
   });
@@ -259,6 +266,8 @@ test.describe('ACL 状态循环(反复增/删/改/同步)', () => {
     await resetPolicyToSeed();
     await login(page);
     await page.goto('/dashboard/acl');
+    // 默认标签是 Graph(union 首项), 本文件全部面向 View 表单, 显式切换
+    await page.getByRole('tab', { name: 'View' }).click();
     await expectVisible(fieldset(page, 'acls'));
   });
 
@@ -303,6 +312,12 @@ test.describe('ACL 状态循环(反复增/删/改/同步)', () => {
     await pickInto(page, src, { category: 'User', item: 'alice' });
     await expect(src).toContainText('alice@');
     await page.locator('input[type=reset]').click();
+    // reset 会把 union tab 落回首项(Graph), 且直接点 View 无效(库 tabs 与原生 reset 的怪癖),
+    // 需先点一次 Graph 再回 View
+    await page.waitForTimeout(300);
+    await page.getByRole('tab', { name: 'Graph' }).click();
+    await page.getByRole('tab', { name: 'View' }).click();
+    await expectVisible(fieldset(page, 'acls'));
     await expect(src).not.toContainText('alice@');
 
     // reset 后控件同样存在「残留旧值」陷阱, 重选同值必须能再加
@@ -316,11 +331,7 @@ test.describe('ACL 状态循环(反复增/删/改/同步)', () => {
     const pick = async (name: string, trigger: 'last' | 'first') => {
       const t = groups.locator('.cdk-menu-trigger');
       await (trigger === 'last' ? t.last() : t.first()).click();
-      await overlay(page)
-        .locator('li button')
-        .filter({ hasText: name })
-        .first()
-        .click();
+      await overlay(page).locator('li button').filter({ hasText: name }).first().click();
     };
     await pick('alice', 'last');
     const member = groups.locator('.cdk-menu-trigger').first();
@@ -340,11 +351,7 @@ test.describe('ACL 状态循环(反复增/删/改/同步)', () => {
     const chips = groups.locator('button.btn-xs.btn-ghost');
     const pick = async (name: string) => {
       await groups.locator('.cdk-menu-trigger').last().click();
-      await overlay(page)
-        .locator('li button')
-        .filter({ hasText: name })
-        .first()
-        .click();
+      await overlay(page).locator('li button').filter({ hasText: name }).first().click();
     };
 
     await pick('alice'); // 加
@@ -398,6 +405,7 @@ test.describe('ACL 状态循环(反复增/删/改/同步)', () => {
     });
     await ctx.dispose();
     await page.reload();
+    await page.getByRole('tab', { name: 'View' }).click();
     await expectVisible(fieldset(page, 'acls'));
     const rcp = page
       .locator('label.label')

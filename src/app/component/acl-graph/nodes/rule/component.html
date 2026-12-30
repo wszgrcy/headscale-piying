@@ -1,0 +1,46 @@
+<div
+  class="w-52 rounded-lg border-2 border-base-300 bg-base-100 px-3 py-2 shadow-md"
+  (dblclick)="$event.stopPropagation()"
+>
+  <div class="flex items-center justify-between">
+    <span class="text-xs font-bold">📜 Rule #{{ d().index + 1 }}</span>
+    <span class="badge badge-primary badge-sm">{{ d().action }}</span>
+  </div>
+
+  <div
+    class="mt-1 flex flex-wrap items-center gap-1"
+    (pointerdown)="$event.stopPropagation()"
+    (click)="$event.stopPropagation()"
+    (dblclick)="$event.stopPropagation()"
+  >
+    @for (p of d().protos; track p) {
+      <span class="badge badge-sm badge-outline gap-1 font-mono" [attr.data-proto]="p">
+        {{ p }}
+        <button
+          type="button"
+          class="opacity-50 hover:opacity-100"
+          (click)="removeProto.emit({ index: d().index, proto: p })"
+        >
+          ❌
+        </button>
+      </span>
+    }
+    @if (!d().protos.length) {
+      <span class="badge badge-sm border-dashed font-mono opacity-50" data-proto="any">any</span>
+      <overlay-select
+        class="h-5 w-16 shrink-0"
+        [options]="protoOptions"
+        [accept]="protoGuard"
+        [ngModel]="null"
+        (ngModelChange)="addProto.emit({ index: d().index, proto: $event })"
+        [clearOnCommit]="true"
+        placeholder="+ 📡 proto"
+      />
+    }
+  </div>
+  @if (d().portWarn) {
+    <div class="mt-0.5 text-[10px] font-semibold text-error">⛔ protocol & port conflict</div>
+  } @else if (!d().portCapable) {
+    <div class="mt-0.5 text-[10px] opacity-50">protocol doesn't support ports</div>
+  }
+</div>

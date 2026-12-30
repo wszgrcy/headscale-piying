@@ -236,9 +236,21 @@ export const NodeItemPageDefine = v.pipe(
                     key: 'givenName',
                   }),
                 ),
-                body: (data: NodeItem) => {
-                  return data.givenName;
-                },
+                body: v.pipe(
+                  NFCSchema,
+                  setComponent('common-data'),
+                  actions.inputs.patchAsync({
+                    content: ({ context }) =>
+                      computed(() => (context.item$() as NodeItem).givenName ?? ''),
+                  }),
+                  actions.wrappers.patchAsync('td', [
+                    actions.attributes.patchAsync({
+                      class: () => computed(() => 'max-w-64 truncate'),
+                      title: ({ context }) =>
+                        computed(() => (context.item$() as NodeItem).givenName ?? ''),
+                    }),
+                  ]),
+                ),
               },
               createdAt: {
                 head: v.pipe(

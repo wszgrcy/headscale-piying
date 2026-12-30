@@ -1,0 +1,252 @@
+<div class="flex h-full flex-col gap-2 overflow-hidden">
+  <div class="flex shrink-0 flex-wrap items-center gap-2">
+    <div role="tablist" class="tabs tabs-box tabs-sm">
+      <button
+        role="tab"
+        class="tab"
+        [class.tab-active]="mode() === 'config'"
+        [attr.aria-selected]="mode() === 'config'"
+        (click)="setMode('config')"
+      >
+        🌐 Config
+      </button>
+      <button
+        role="tab"
+        class="tab"
+        [class.tab-active]="mode() === 'device'"
+        [attr.aria-selected]="mode() === 'device'"
+        (click)="setMode('device')"
+      >
+        📱 Devices
+      </button>
+    </div>
+
+    @if (policy().grants !== undefined) {
+      <span class="badge badge-warning badge-sm" title="graph only visualizes the acls section">
+        ⚠️ grants present, not expanded
+      </span>
+    }
+  </div>
+
+  <div class="card relative min-h-0 min-w-0 flex-1 border bg-base-100">
+    <xy-flow
+      class="absolute inset-0"
+      [nodes]="nodes()"
+      [edges]="edges()"
+      [fitViewOnInit]="true"
+      [isValidConnection]="isValidConnection"
+      [readonlyMode]="mode() === 'device'"
+      (connect)="onConnect($event)"
+      (nodesChange)="onNodesChange($event)"
+      (edgesChange)="onEdgesChange($event)"
+      (nodeContextMenu)="openNodeCtx($event)"
+      (edgeContextMenu)="openEdgeCtx($event)"
+      (paneContextMenu)="openPaneCtx($event)"
+      (nodeClick)="onNodeClick($event)"
+    >
+      <ng-template xyNodeTpl="rule" let-n>
+        <acl-rule-node
+          [node]="n"
+          (addProto)="addRuleProto($event.index, $event.proto)"
+          (removeProto)="removeRuleProto($event.index, $event.proto)"
+        />
+      </ng-template>
+
+      <ng-template xyNodeTpl="device" let-n>
+        <acl-device-node [node]="n" [focused]="focused()" />
+      </ng-template>
+
+      <ng-template xyNodeTpl="clique" let-n>
+        <acl-clique-node
+          [node]="n"
+          [expanded]="expanded()"
+          (toggleExpand)="toggleExpand($event)"
+        />
+      </ng-template>
+
+      <ng-template xyNodeTpl="vx" let-n>
+        <acl-vx-node [node]="n" />
+      </ng-template>
+
+      <ng-template xyNodeTpl="alias" let-n>
+        <acl-alias-node
+          [node]="n"
+          [hosts]="policy().hosts"
+          [expanded]="expanded()"
+          (toggleExpand)="toggleExpand($event)"
+        />
+      </ng-template>
+    </xy-flow>
+  </div>
+</div>
+
+<!-- Context menu: CDK overlay based (avoids hand-rolled fixed positioning + edge math).
+     origin is a 0x0 virtual anchor pinned to the viewport origin; the menu is placed at the
+     right-click point via offsetX/Y; push auto-reinspects it when near the right/bottom edge;
+     Escape closes it automatically via CDK while open -->
+<div
+  class="pointer-events-none fixed left-0 top-0 h-0 w-0"
+  cdkOverlayOrigin
+  #ctxOrigin="cdkOverlayOrigin"
+></div>
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="ctxOrigin"
+  [cdkConnectedOverlayOpen]="ctx() !== null"
+  [cdkConnectedOverlayPositions]="ctxPositions"
+  [cdkConnectedOverlayOffsetX]="ctx()?.x ?? 0"
+  [cdkConnectedOverlayOffsetY]="ctx()?.y ?? 0"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayHasBackdrop]="true"
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="closeCtx()"
+  (overlayOutsideClick)="closeCtx()"
+  (detach)="closeCtx()"
+>
+  @if (ctx(); as m) {
+    <div class="w-52 rounded-box border bg-base-100 p-1 shadow-xl">
+      @if (m.kind === 'rule' && m.nodeId) {
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start"
+          data-ctx="rule-copy"
+          (click)="copyRule(+m.nodeId.slice(5))"
+        >
+          📋 Copy
+        </button>
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start text-error"
+          data-ctx="rule-delete"
+          (click)="deleteRule(+m.nodeId.slice(5))"
+        >
+          🗑 Delete
+        </button>
+      } @else if (m.kind === 'alias') {
+        <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+          ⚡ Actions
+        </div>
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start"
+          data-ctx="alias-copy-devices"
+          (click)="copyDevices(m.alias)"
+        >
+          📋 Copy expanded device list
+        </button>
+        @if (m.alias && (hasDefinition | pure: m.alias : policy())) {
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start text-error"
+            data-ctx="alias-delete-def"
+            (click)="deleteAliasDef(m.alias)"
+          >
+            🗑 Delete alias definition
+          </button>
+        }
+      } @else if (m.kind === 'clique') {
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start"
+          data-ctx="device-focus"
+          (click)="setFocus(m.nodeId)"
+        >
+          🎯 Focus this clique
+        </button>
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start"
+          data-ctx="focus-clear"
+          (click)="clearFocus()"
+        >
+          🧹 Clear focus
+        </button>
+      } @else if (m.kind === 'device' || m.kind === 'vx') {
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start"
+          data-ctx="device-focus"
+          (click)="setFocus(m.nodeId)"
+        >
+          🎯 Focus this device
+        </button>
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start"
+          data-ctx="focus-clear"
+          (click)="clearFocus()"
+        >
+          🧹 Clear focus
+        </button>
+      } @else if (m.kind === 'edge' && m.edge) {
+        @let ri = edgeRuleIndex | pure: m.edge;
+        @if ((edgeSide | pure: m.edge) === 'dst') {
+          @let portOk = ri === null || portCapableByRule()[ri] !== false;
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="edge-port"
+            [disabled]="!portOk"
+            (click)="editDstPort(m.edge)"
+          >
+            🔌 Set ports…
+          </button>
+        }
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start text-error"
+          data-ctx="edge-delete"
+          (click)="deleteEdge(m.edge)"
+        >
+          🗑 Delete
+        </button>
+        @if (ri !== null) {
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start text-error"
+            data-ctx="edge-delete-rule"
+            (click)="deleteRule(ri!)"
+          >
+            🗑 Delete [rule #{{ ri! + 1 }}]
+          </button>
+        }
+      } @else {
+        @if (mode() === 'config') {
+          <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+            🏷 Alias definitions
+          </div>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-group"
+            (click)="createGroup()"
+          >
+            ➕ New group…
+          </button>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-host"
+            (click)="createHost()"
+          >
+            ➕ New host…
+          </button>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-tag-owner"
+            (click)="createTagOwner()"
+          >
+            ⚙️ Set tag owners…
+          </button>
+          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+            📜 Rules
+          </div>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-rule"
+            (click)="addRule()"
+          >
+            ➕ New rule
+          </button>
+        }
+        <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+          👁 View
+        </div>
+        <button
+          class="btn btn-ghost btn-sm btn-block justify-start"
+          data-ctx="fit-view"
+          (click)="fit()"
+        >
+          🔍 Fit view
+        </button>
+      }
+    </div>
+  }
+</ng-template>

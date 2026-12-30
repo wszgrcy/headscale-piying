@@ -1,0 +1,84 @@
+<div
+  class="xy-pane"
+  #pane
+  (mousedown)="$event.stopPropagation()"
+  (touchstart)="$event.stopPropagation()"
+  (click)="onPaneClick($event)"
+  (contextmenu)="onPaneContext($event)"
+>
+  <!-- xyflow__viewport: @xyflow/system's updateNodeInternals locates the viewport by this class to measure nodes/handles; keep in sync -->
+  <div class="xy-viewport xyflow__viewport" [style.transform]="viewportStyle()">
+    <svg class="xy-edge-layer">
+      <defs>
+        <marker
+          id="xy-arrow"
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 0 L 10 5 L 0 10 z" />
+        </marker>
+      </defs>
+      @for (e of edgeGeoms(); track e.id) {
+        <path
+          class="xy-edge-hit"
+          [attr.d]="e.d"
+          [attr.data-xy-edge-id]="e.id"
+          (pointerdown)="onEdgePointerDown($event, e.edge)"
+          (contextmenu)="onEdgeContext($event, e.edge)"
+        />
+        <path
+          class="xy-edge"
+          [class.xy-edge--selected]="e.selected"
+          [attr.d]="e.d"
+          marker-end="url(#xy-arrow)"
+        />
+        @if (e.label) {
+          <text class="xy-edge-label" [attr.x]="e.labelX" [attr.y]="e.labelY">
+            {{ e.label }}
+          </text>
+        }
+      }
+      @if (ghost(); as g) {
+        <path class="xy-ghost" [class.xy-ghost--invalid]="!g.valid" [attr.d]="g.d" />
+      }
+    </svg>
+
+    @for (n of renderNodes(); track n.id) {
+      <div
+        class="xy-node"
+        #nodeEl
+        [class.xy-node--selected]="n.selected"
+        [attr.data-xy-node-id]="n.id"
+        [style.left.px]="n.internals.positionAbsolute.x"
+        [style.top.px]="n.internals.positionAbsolute.y"
+        (pointerdown)="onNodePointerDown($event, n)"
+        (contextmenu)="onNodeContext($event, n)"
+        (mousedown)="$event.stopPropagation()"
+      >
+        @for (h of handlesOf(n); track h.id) {
+          <span
+            class="xy-handle xy-flow__handle connectable connectableend"
+            [class.source]="h.type === 'source'"
+            [class.target]="h.type === 'target'"
+            [class.xy-handle--left]="h.position === Position.Left"
+            [class.xy-handle--right]="h.position === Position.Right"
+            [class.xy-handle--connecting]="isConnecting()"
+            [attr.data-id]="flowId + '-' + n.id + '-' + h.id + '-' + h.type"
+            [attr.data-nodeid]="n.id"
+            [attr.data-handleid]="h.id"
+            [attr.data-handlepos]="h.position"
+            (pointerdown)="onHandlePointerDown($event, n, h)"
+          ></span>
+        }
+        @let tpl = tplByType()[n.type];
+        @if (tpl; as t) {
+          <ng-container [ngTemplateOutlet]="t" [ngTemplateOutletContext]="{ $implicit: n }" />
+        }
+      </div>
+    }
+  </div>
+</div>

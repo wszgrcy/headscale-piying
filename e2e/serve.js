@@ -82,5 +82,7 @@ http
     serveStatic(req, res);
   })
   .listen(PORT, '127.0.0.1', () => {
-    console.log(`e2e server on http://127.0.0.1:${PORT}/dashboard/ (api -> ${API.origin}, dist -> ${DIST})`);
+    console.log(
+      `e2e server on http://127.0.0.1:${PORT}/dashboard/ (api -> ${API.origin}, dist -> ${DIST})`,
+    );
   });

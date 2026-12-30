@@ -1,0 +1,55 @@
+<input
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  class="input input-ghost input-xs h-full w-full min-w-0 px-1.5 text-xs"
+  autocomplete="off"
+  [class.cursor-pointer]="!freeText()"
+  [ngModel]="text$()"
+  [placeholder]="placeholder()"
+  [title]="title()"
+  [disabled]="disabled$()"
+  (focus)="openPanel()"
+  (click)="openPanel()"
+  (ngModelChange)="onTextChange($event)"
+  (pointerdown)="$event.stopPropagation()"
+  (wheel)="$event.stopPropagation()"
+  (keydown)="onKeydown($event)"
+/>
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayMinWidth]="minWidth()"
+  (overlayOutsideClick)="close()"
+  (detach)="close()"
+>
+  <div
+    #panel
+    role="listbox"
+    class="overlay-select-panel max-h-52 overflow-y-auto rounded-box border bg-base-100 p-1 shadow-xl"
+    (wheel)="$event.stopPropagation()"
+  >
+    @for (opt of filtered$$(); track opt; let i = $index) {
+      @let activeIdx = keyManager.activeItemIndex;
+      <button
+        type="button"
+        role="option"
+        [attr.aria-selected]="activeIdx === i"
+        class="btn btn-ghost btn-xs btn-block justify-start font-mono"
+        [class.bg-base-200]="activeIdx === i"
+        [attr.data-overlay-option]="opt"
+        [attr.data-active]="activeIdx === i || null"
+        (pointerdown)="$event.preventDefault()"
+        (mouseenter)="keyManager.setActiveItem(i)"
+        (click)="commit(opt)"
+      >
+        {{ opt }}
+      </button>
+    } @empty {
+      <div class="px-2 py-1.5 text-center text-xs opacity-50">
+        {{ freeText() ? '🔍 no match, Enter submits as-is' : '🔍 no match' }}
+      </div>
+    }
+  </div>
+</ng-template>

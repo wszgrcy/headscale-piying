@@ -1,0 +1,111 @@
+:host {
+  display: block;
+  overflow: hidden;
+  user-select: none;
+}
+.xy-pane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  background: radial-gradient(circle, rgba(120, 120, 120, 0.18) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.xy-viewport {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  width: 0;
+  height: 0;
+}
+.xy-edge-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.xy-edge {
+  fill: none;
+  stroke: #8896ab;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.xy-edge.xy-edge--selected {
+  stroke: var(--color-primary, #6366f1);
+  stroke-width: 3;
+}
+.xy-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.xy-edge-label {
+  font-size: 11px;
+  fill: currentColor;
+  paint-order: stroke;
+  stroke: var(--color-base-100, #fff);
+  stroke-width: 4px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+marker path {
+  fill: #8896ab;
+}
+.xy-ghost {
+  fill: none;
+  stroke: var(--color-primary, #6366f1);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+  animation: xy-dash 0.6s linear infinite;
+  pointer-events: none;
+}
+.xy-ghost.xy-ghost--invalid {
+  stroke: #ef4444;
+}
+@keyframes xy-dash {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+.xy-node {
+  position: absolute;
+  z-index: 2;
+  cursor: grab;
+}
+.xy-node:active {
+  cursor: grabbing;
+}
+.xy-node--selected {
+  outline: 2px solid var(--color-primary, #6366f1);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.xy-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--color-base-100, #fff);
+  border: 2px solid #8896ab;
+  top: calc(50% - 6px);
+  z-index: 3;
+  cursor: crosshair;
+}
+.xy-handle:hover,
+.xy-handle.xy-handle--connecting {
+  border-color: var(--color-primary, #6366f1);
+}
+.xy-handle--left {
+  left: -6px;
+}
+.xy-handle--right {
+  right: -6px;
+}

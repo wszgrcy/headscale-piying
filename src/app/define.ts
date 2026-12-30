@@ -15,6 +15,7 @@ import { NodeTagFCC } from './component/node-tag/component';
 import { UlGroup } from './component/ul/component';
 import { NodeRouterNFCC } from './component/routes/component';
 import { ACLTxtEditorFCC } from './component/acl-text-editor/component';
+import { AclGraphFCC } from './component/acl-graph/component';
 import { InputButtonNFCC } from './component/input-button/component';
 import { RowGroupFGC } from './component/row-group/component';
 import { ArrayGroupFGC } from './component/column-group/component';
@@ -185,6 +186,9 @@ export const FieldGlobalConfig: PiViewConfig = {
     },
     'acl-text-editor': {
       type: ACLTxtEditorFCC,
+    },
+    'acl-graph': {
+      type: AclGraphFCC,
     },
     'input-button': {
       type: InputButtonNFCC,

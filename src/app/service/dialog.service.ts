@@ -15,6 +15,7 @@ export class DialogService {
   openDialog<T extends v.BaseSchema<any, any, any>>(data: {
     title: string;
     schema: T;
+    value?: unknown;
     applyValue?: (value: v.InferOutput<T>) => Promise<any>;
   }) {
     return this.#dialog.open(PiDialogContainer, {
