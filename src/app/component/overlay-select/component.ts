@@ -110,9 +110,7 @@ export class OverlaySelect extends BaseControl implements OnDestroy {
   commit(value: string): void {
     if (!value) return;
     if (!this.accept()(value)) return;
-    if (this.clearOnCommit()) {
-      this.text$.set('');
-    }
+    this.text$.set(this.clearOnCommit() ? '' : value);
     this.valueAndTouchedChange(value);
     this.close();
   }

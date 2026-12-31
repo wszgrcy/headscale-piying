@@ -5,13 +5,13 @@
 >
   <div class="flex flex-wrap items-center gap-2">
     <span class="badge badge-xs badge-neutral">{{ kindLabel() }}</span>
-    <span class="min-w-0 flex-1 truncate text-sm font-medium" [title]="d().alias">{{ disp() }}</span>
+    <span class="min-w-0 flex-1 truncate text-sm font-medium" [title]="d().alias">{{
+      disp()
+    }}</span>
     @if (d().unused) {
       <span class="badge badge-ghost badge-xs">💤</span>
     }
-
   </div>
-  <div class="mt-0.5 text-xs opacity-50">{{ ipHint() }}</div>
   @if (d().aliasKind === 'group' || d().aliasKind === 'tag') {
     <div
       class="mt-1 flex flex-wrap items-center gap-1"
@@ -55,7 +55,6 @@
         [accept]="ipGuard"
         [ngModel]="d().ip"
         (ngModelChange)="editIp.emit({ alias: d().alias, ip: $event })"
-        [clearOnCommit]="true"
         placeholder="🌐 ip"
       />
     </div>
@@ -64,11 +63,11 @@
     <div
       class="mt-1 cursor-pointer text-xs opacity-60 hover:opacity-100"
       (pointerdown)="$event.stopPropagation()"
-      (click)="$event.stopPropagation(); toggleExpand.emit(node().id)"
+      (click)="$event.stopPropagation(); toggle()"
     >
-       {{ d().devices.length }} devices {{ expanded()[node().id] ? '🔼' : '🔽' }}
+      {{ d().devices.length }} devices {{ expanded() ? '🔼' : '🔽' }}
     </div>
-    @if (expanded()[node().id]) {
+    @if (expanded()) {
       <ul
         class="mt-1 max-h-28 overflow-auto rounded bg-base-200/60 px-1.5 py-1 leading-5 text-xs"
         (wheel)="$event.stopPropagation()"

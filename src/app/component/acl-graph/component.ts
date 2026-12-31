@@ -134,8 +134,6 @@ export class AclGraphFCC extends BaseControl {
   readonly ctxPositions: ConnectedPosition[] = [
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'top' },
   ];
-  /** Alias node ids whose device list is expanded */
-  readonly expanded = signal<Record<string, boolean>>({});
 
   private readonly flow = viewChild(XyFlow);
   private readonly aclSource = inject(AclSourceService);
@@ -188,15 +186,9 @@ export class AclGraphFCC extends BaseControl {
       mode === 'device'
         ? buildDeviceGraph(this.policy(), this.devices(), this.focused(), knownPos)
         : buildConfigGraph(this.policy(), this.devices(), knownPos, this.placed());
-    // An expanded card grows downward and would be covered by the card below (pointer events blocked);
-    // z-index on the node wrapper keeps the open list on top.
-    const exp = this.expanded();
-    const nodes = graph.nodes.map((n) =>
-      exp[n.id] ? { ...n, zIndex: 20 } : n,
-    );
     this.views.update((s) => ({
       ...s,
-      [mode]: { ...s[mode], nodes, edges: graph.edges },
+      [mode]: { ...s[mode], nodes: graph.nodes, edges: graph.edges },
     }));
   }
 
@@ -555,10 +547,6 @@ export class AclGraphFCC extends BaseControl {
     } catch {
       this.toast.add(fallback, { type: 'info' });
     }
-  }
-
-  toggleExpand(id: string): void {
-    this.expanded.update((m) => ({ ...m, [id]: !m[id] }));
   }
 
   // ---------------- Alias definitions (unreferenced feedback / delete definition) ----------------
@@ -1034,7 +1022,7 @@ export class AclGraphFCC extends BaseControl {
             v.check((x: string) => !(x in hosts), 'this host already exists'),
             v.title('name'),
           ),
-          ip: v.pipe(ipCidrField(), v.title('ip / CIDR (v4/v6 both ok)')),
+          ip: v.pipe(ipCidrField(), v.title('ip/CIDR (v4/v6)')),
         }),
         applyValue: async (val: any) => {
           if (p)

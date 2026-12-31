@@ -1,15 +1,26 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  HostBinding,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { OverlaySelect } from '../../../overlay-select/component';
 import { ToastService } from '../../../../service/toast.service';
 import type { XYNode } from '../../../xyflow/types';
 import type { AliasData } from '../../graph';
-import type { GraphPolicy } from '../../alias';
 import { KIND_CLASS, KIND_LABEL, isIpOrCidr, shortAlias } from '../../alias';
 
 /**
- * Alias node: kind badge + alias + host IP hint + expandable device list.
- * Expansion state is kept by the outer component per node id (survives graph rebuilds); the component only emits toggle events.
+ * Alias node: kind badge + alias + editable host ip + expandable device list.
+ * The host ip is rendered only by the editable overlay-select (no read-only duplicate line).
+ * Expansion state is local to the card (@for track n.id keeps the instance across graph rebuilds).
+ * The host class xy-node--expanded lets the xyflow wrapper lift its z-index via :has(), so the
+ * grown card is not covered by the card below.
  */
 @Component({
   selector: 'acl-alias-node',
@@ -20,21 +31,27 @@ import { KIND_CLASS, KIND_LABEL, isIpOrCidr, shortAlias } from '../../alias';
 })
 export class AclAliasNode {
   readonly node = input.required<XYNode>();
-  /** policy.hosts: show ip hint for host-type aliases */
-  readonly hosts = input<GraphPolicy['hosts']>();
-  /** Map of node ids whose device list is expanded (kept by the outer component) */
-  readonly expanded = input<Record<string, boolean>>({});
   /** Add/remove suggestions for group members and tag owners, supplied by the outer component */
-  readonly chipOptions = input<Record<'group' | 'tag', string[]>>({} as Record<'group' | 'tag', string[]>);
+  readonly chipOptions = input<Record<'group' | 'tag', string[]>>(
+    {} as Record<'group' | 'tag', string[]>,
+  );
   /** Host ip suggestions (existing host ips + device cidrs) */
   readonly ipOptions = input<string[]>([]);
-  readonly toggleExpand = output<string>();
   /** Add a group member / tag owner (outer component writes groups[alias] / tagOwners[alias]) */
   readonly addChip = output<{ alias: string; chip: string }>();
   /** Remove a group member / tag owner */
   readonly removeChip = output<{ alias: string; chip: string }>();
   /** Change a host alias ip */
   readonly editIp = output<{ alias: string; ip: string }>();
+
+  /** Device list open/closed, owned by this card */
+  protected readonly expanded = signal(false);
+  @HostBinding('class.xy-node--expanded')
+  protected readonly expandedClass = () => this.expanded();
+
+  protected toggle(): void {
+    this.expanded.update((v) => !v);
+  }
 
   private readonly toast = inject(ToastService);
 
@@ -85,13 +102,4 @@ export class AclAliasNode {
   protected readonly disp = computed(() =>
     this.d().aliasKind === 'ip' ? this.d().alias : shortAlias(this.d().alias),
   );
-
-  protected readonly ipHint = computed(() => {
-    const d = this.d();
-    if (d.aliasKind === 'host') {
-      const ip = this.hosts()?.[d.alias];
-      return ip ? `➡️ ${ip}` : '';
-    }
-    return '';
-  });
 }

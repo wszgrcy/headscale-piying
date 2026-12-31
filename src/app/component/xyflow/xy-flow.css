@@ -97,6 +97,11 @@ marker path {
 .xy-node:active {
   cursor: grabbing;
 }
+/* A card that grows downward (expanded device list) lifts itself above the card below, whose
+   wrapper would otherwise cover it and block pointer events. The node component sets the class on its host. */
+.xy-node:has(.xy-node--expanded) {
+  z-index: 20;
+}
 .xy-node--selected {
   outline: 2px solid var(--color-primary, #6366f1);
   outline-offset: 2px;

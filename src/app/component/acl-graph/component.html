@@ -64,11 +64,7 @@
       </ng-template>
 
       <ng-template xyNodeTpl="clique" let-n>
-        <acl-clique-node
-          [node]="n"
-          [expanded]="expanded()"
-          (toggleExpand)="toggleExpand($event)"
-        />
+        <acl-clique-node [node]="n" />
       </ng-template>
 
       <ng-template xyNodeTpl="vx" let-n>
@@ -78,11 +74,8 @@
       <ng-template xyNodeTpl="alias" let-n>
         <acl-alias-node
           [node]="n"
-          [hosts]="policy().hosts"
-          [expanded]="expanded()"
           [chipOptions]="aliasChipOptions()"
           [ipOptions]="aliasIpOptions()"
-          (toggleExpand)="toggleExpand($event)"
           (addChip)="addAliasChip($event.alias, $event.chip)"
           (removeChip)="removeAliasChip($event.alias, $event.chip)"
           (editIp)="setAliasIp($event.alias, $event.ip)"

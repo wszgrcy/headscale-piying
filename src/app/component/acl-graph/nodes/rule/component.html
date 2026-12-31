@@ -91,7 +91,6 @@
           [accept]="cidrGuard"
           [ngModel]="d().key"
           (ngModelChange)="editCidr.emit({ key: d().key, cidr: $event })"
-          [clearOnCommit]="true"
           placeholder="🧭 cidr"
         />
       </div>

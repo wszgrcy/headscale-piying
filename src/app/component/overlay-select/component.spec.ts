@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { FormsModule } from '@angular/forms';
 import { OverlayModule } from '@angular/cdk/overlay';
 import { OverlaySelect } from './component';
 
@@ -13,6 +14,17 @@ class Host {
   opts = ['tcp', 'udp', 'icmp'];
   /** gate: rejects icmp, exercising the rejection path */
   gate = (v: string) => v !== 'icmp';
+}
+
+/** Value-bound field (no clearOnCommit): the model can stay unchanged, so the view must keep the committed value */
+@Component({
+  standalone: true,
+  imports: [OverlayModule, OverlaySelect, FormsModule],
+  template: `<overlay-select [options]="opts" [ngModel]="value" />`,
+})
+class ValueHost {
+  opts = ['10.0.0.0/24', '192.168.1.1'];
+  value = '192.168.1.1';
 }
 
 describe('OverlaySelect', () => {
@@ -111,5 +123,60 @@ describe('OverlaySelect', () => {
     key('ArrowDown');
     expect(select.open()).toBe(true);
     expect(activeLabel()).toBeNull();
+  });
+});
+
+describe('OverlaySelect (value-bound, clearOnCommit off)', () => {
+  let fixture: ComponentFixture<ValueHost>;
+  let input: HTMLInputElement;
+  let select: OverlaySelect;
+  let received: string | undefined;
+
+  const key = (k: 'ArrowDown' | 'Enter') => {
+    const keyCode = { ArrowDown: 40, Enter: 13 }[k];
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: k, keyCode, bubbles: true }));
+    fixture.detectChanges();
+  };
+  // NgModel writes the model -> view through a resolvedPromise microtask, so the DOM text lands after a flush
+  const settled = async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [ValueHost] });
+    fixture = TestBed.createComponent(ValueHost);
+    fixture.detectChanges();
+    input = fixture.debugElement.query(By.css('input')).nativeElement;
+    select = fixture.debugElement.query(By.directive(OverlaySelect)).componentInstance;
+    received = undefined;
+    select.registerOnChange((v: string) => (received = v));
+    select.registerOnTouched(() => undefined);
+    document.querySelector('.cdk-overlay-container')?.remove();
+  });
+
+  it('committing a completion keeps the committed value visible when the model write-back is unchanged', async () => {
+    // the user filters, picks the option that is already the model value, and the field must not go blank
+    input.value = '192';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    key('ArrowDown');
+    key('Enter');
+    await settled();
+    expect(received).toBe('192.168.1.1');
+    expect(select.text$()).toBe('192.168.1.1');
+    expect(input.value).toBe('192.168.1.1');
+  });
+
+  it('committing a completion shows the picked value, not the typed prefix', async () => {
+    input.value = '10.0';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    key('ArrowDown');
+    key('Enter');
+    await settled();
+    expect(received).toBe('10.0.0.0/24');
+    expect(select.text$()).toBe('10.0.0.0/24');
+    expect(input.value).toBe('10.0.0.0/24');
   });
 });
