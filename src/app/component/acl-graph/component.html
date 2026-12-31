@@ -21,9 +21,9 @@
       </button>
     </div>
 
-    @if (policy().grants !== undefined) {
-      <span class="badge badge-warning badge-sm" title="graph only visualizes the acls section">
-        ⚠️ grants present, not expanded
+    @if (policy().tests !== undefined || policy().sshTests !== undefined) {
+      <span class="badge badge-warning badge-sm" title="the graph renders acls, grants, ssh, nodeAttrs and autoApprovers; tests / sshTests are pass-through">
+        ⚠️ tests present, not visualized
       </span>
     }
   </div>
@@ -47,8 +47,15 @@
       <ng-template xyNodeTpl="rule" let-n>
         <acl-rule-node
           [node]="n"
+          [chipOptions]="chipOptions()"
+          [cidrOptions]="cidrOptions()"
           (addProto)="addRuleProto($event.index, $event.proto)"
           (removeProto)="removeRuleProto($event.index, $event.proto)"
+          (addChip)="addChip($event.sec, $event.key, $event.chip)"
+          (removeChip)="removeChip($event.sec, $event.key, $event.chip, $event.field)"
+          (setAction)="setSshAction($event.key, $event.action)"
+          (editPeriod)="editSshPeriod($event.key)"
+          (editCidr)="editRouteCidr($event.key, $event.cidr)"
         />
       </ng-template>
 
@@ -73,7 +80,12 @@
           [node]="n"
           [hosts]="policy().hosts"
           [expanded]="expanded()"
+          [chipOptions]="aliasChipOptions()"
+          [ipOptions]="aliasIpOptions()"
           (toggleExpand)="toggleExpand($event)"
+          (addChip)="addAliasChip($event.alias, $event.chip)"
+          (removeChip)="removeAliasChip($event.alias, $event.chip)"
+          (editIp)="setAliasIp($event.alias, $event.ip)"
         />
       </ng-template>
     </xy-flow>
@@ -106,17 +118,18 @@
   @if (ctx(); as m) {
     <div class="w-52 rounded-box border bg-base-100 p-1 shadow-xl">
       @if (m.kind === 'rule' && m.nodeId) {
+        @let parts = secParts(m.nodeId);
         <button
           class="btn btn-ghost btn-sm btn-block justify-start"
           data-ctx="rule-copy"
-          (click)="copyRule(+m.nodeId.slice(5))"
+          (click)="copySec(parts.sec, parts.key)"
         >
           📋 Copy
         </button>
         <button
           class="btn btn-ghost btn-sm btn-block justify-start text-error"
           data-ctx="rule-delete"
-          (click)="deleteRule(+m.nodeId.slice(5))"
+          (click)="deleteSec(parts.sec, parts.key)"
         >
           🗑 Delete
         </button>
@@ -138,6 +151,15 @@
             (click)="deleteAliasDef(m.alias)"
           >
             🗑 Delete alias definition
+          </button>
+        }
+        @if (m.alias && isPlaced(m.alias)) {
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start text-error"
+            data-ctx="alias-remove-card"
+            (click)="removePlaced(m.alias!)"
+          >
+            🗑 Remove card
           </button>
         }
       } @else if (m.kind === 'clique') {
@@ -172,7 +194,7 @@
         </button>
       } @else if (m.kind === 'edge' && m.edge) {
         @let ri = edgeRuleIndex | pure: m.edge;
-        @if ((edgeSide | pure: m.edge) === 'dst') {
+        @if ((edgeSide | pure: m.edge) === 'dst' && (edgeSec | pure: m.edge) === 'acl') {
           @let portOk = ri === null || portCapableByRule()[ri] !== false;
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
@@ -220,6 +242,14 @@
           </button>
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-user-ref"
+            (click)="createUserRef()"
+            title="users are tailnet identities: created on the user page"
+          >
+            ➕ Place user card…
+          </button>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-tag-owner"
             (click)="createTagOwner()"
           >
@@ -234,6 +264,47 @@
             (click)="addRule()"
           >
             ➕ New rule
+          </button>
+          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+            🔒 SSH / grants / attrs
+          </div>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-ssh-rule"
+            (click)="addSectionRule('ssh')"
+          >
+            ➕ New SSH rule
+          </button>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-grant"
+            (click)="addSectionRule('grant')"
+          >
+            ➕ New grant
+          </button>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-nodeattr"
+            (click)="addSectionRule('nodeattr')"
+          >
+            ➕ New nodeAttrs
+          </button>
+          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+            ✅ Auto-approval
+          </div>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-route-approval"
+            (click)="createRouteApproval()"
+          >
+            ✅ Route approval…
+          </button>
+          <button
+            class="btn btn-ghost btn-sm btn-block justify-start"
+            data-ctx="new-exit-approval"
+            (click)="createExitApproval()"
+          >
+            ✅ Exit node approval…
           </button>
         }
         <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">

@@ -39,6 +39,20 @@
   stroke: var(--color-primary, #6366f1);
   stroke-width: 3;
 }
+/* Ownership / membership edges: soft dashed, visually below the solid rule edges */
+.xy-edge.xy-edge--dashed {
+  stroke: #98a6ba;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.6;
+}
+.xy-edge--dashed + .xy-edge-label {
+  opacity: 0.55;
+}
+.xy-edge-label.xy-edge-label--soft {
+  opacity: 0.55;
+  font-size: 10px;
+}
 .xy-edge-hit {
   fill: none;
   stroke: transparent;
@@ -108,4 +122,9 @@ marker path {
 }
 .xy-handle--right {
   right: -6px;
+}
+/* read-only mode: keep the element (edge geometry needs handle bounds), hide it visually */
+.xy-handle--hidden {
+  opacity: 0;
+  pointer-events: none;
 }

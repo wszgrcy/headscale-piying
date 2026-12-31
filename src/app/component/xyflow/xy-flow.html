@@ -33,11 +33,17 @@
         <path
           class="xy-edge"
           [class.xy-edge--selected]="e.selected"
+          [class.xy-edge--dashed]="e.edge.data?.['dashed']"
           [attr.d]="e.d"
           marker-end="url(#xy-arrow)"
         />
         @if (e.label) {
-          <text class="xy-edge-label" [attr.x]="e.labelX" [attr.y]="e.labelY">
+          <text
+            class="xy-edge-label"
+            [class.xy-edge-label--soft]="e.edge.data?.['dashed']"
+            [attr.x]="e.labelX"
+            [attr.y]="e.labelY"
+          >
             {{ e.label }}
           </text>
         }
@@ -55,6 +61,7 @@
         [attr.data-xy-node-id]="n.id"
         [style.left.px]="n.internals.positionAbsolute.x"
         [style.top.px]="n.internals.positionAbsolute.y"
+        [style.z-index]="n.zIndex"
         (pointerdown)="onNodePointerDown($event, n)"
         (contextmenu)="onNodeContext($event, n)"
         (mousedown)="$event.stopPropagation()"
@@ -67,6 +74,7 @@
             [class.xy-handle--left]="h.position === Position.Left"
             [class.xy-handle--right]="h.position === Position.Right"
             [class.xy-handle--connecting]="isConnecting()"
+            [class.xy-handle--hidden]="readonlyMode()"
             [attr.data-id]="flowId + '-' + n.id + '-' + h.id + '-' + h.type"
             [attr.data-nodeid]="n.id"
             [attr.data-handleid]="h.id"

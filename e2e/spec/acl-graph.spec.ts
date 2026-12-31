@@ -21,6 +21,16 @@ const tabButton = (page: Page, name: string) => page.getByText(name, { exact: tr
 const ctxMenuItem = (page: Page, action: string) =>
   overlay(page).locator(`button[data-ctx="${action}"]`);
 
+/** option labels of every select inside the dialog overlay (index prefix stripped), in DOM order */
+const selOptions = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.cdk-overlay-pane select')].map((s) =>
+      [...(s as HTMLSelectElement).options].map((o) =>
+        o.textContent!.replace(/^\d+:\s*/, '').trim(),
+      ),
+    ),
+  );
+
 /** Right-click the dst edge to open the menu: first wait for the edge path to render back (after a tab switch measured is transiently 0, so edges briefly vanish),
  * then retry scanning along the path for a point not covered by a node card that hits .xy-edge-hit (seed: edge * -> *:* with id d:0:*) */
 async function openDstEdgeMenu(page: Page) {
@@ -207,8 +217,8 @@ test.describe('ACL Graph tab', () => {
     await dlg.locator('input[type=submit]').click();
     await expectVisible(graph(page).locator(`[data-xy-node-id="al:${name}"]`));
 
-    // right-click the alias -> delete definition -> node and policy definition disappear in sync
-    await graph(page).locator(`[data-xy-node-id="al:${name}"]`).click({ button: 'right' });
+    // right-click the alias header (the ip editor row stops pointerdown, so aim at the name span) -> delete definition
+    await graph(page).locator(`[data-xy-node-id="al:${name}"]`).locator(`span[title="${name}"]`).click({ button: 'right' });
     await ctxMenuItem(page, 'alias-delete-def').click();
     await expect(graph(page).locator(`[data-xy-node-id="al:${name}"]`)).toHaveCount(0);
     expect(await getPolicy()).not.toContain(name);
@@ -233,8 +243,17 @@ test.describe('ACL Graph tab', () => {
           .querySelector('div[type="acl-graph"] .xy-pane')!
           .getBoundingClientRect();
         const nodes = [...document.querySelectorAll('div[type="acl-graph"] .xy-node')];
+        // devices view: every tailnet device is either its own card (dev:x) or a member of a clique
+        // (cl:a|b|c) — fully-connected devices merge, so "covered" counts clique members, not cards
+        const covered = nodes.reduce((sum, n) => {
+          const id = n.getAttribute('data-xy-node-id') ?? '';
+          if (id.startsWith('dev:')) return sum + 1;
+          if (id.startsWith('cl:')) return sum + id.slice(3).split('|').length;
+          return sum;
+        }, 0);
         return {
           total: nodes.length,
+          covered,
           visible: nodes.filter((n) => {
             const r = n.getBoundingClientRect();
             return r.right > pane.left && r.left < pane.right && r.bottom > pane.top && r.top < pane.bottom;
@@ -242,8 +261,8 @@ test.describe('ACL Graph tab', () => {
         };
       });
     // Devices view renders the tailnet. e2e/seed-tailnet.sh registers real tailscale
-    // clients, so the seeded count is known and the canvas must render every device
-    // (2 devices < 3, so no clique merging: one graph node per tailnet device).
+    // clients, so the seeded count is known and the canvas must cover every device
+    // (clique merging is allowed: a fully-connected group collapses into one clique card).
     const ctx = await api();
     const nodeRes = await ctx.get('/api/v1/node');
     const tailnet = ((await nodeRes.json()) as { nodes?: unknown[] }).nodes ?? [];
@@ -259,9 +278,12 @@ test.describe('ACL Graph tab', () => {
       await tabButton(page, label).click();
       await page.waitForTimeout(800); // rebuild + fit (200ms animation) must settle
       const s = await inPane();
-      expect(s.total, `${label}: ${s.total} nodes, tailnet has ${tailnet.length}`).toBeGreaterThanOrEqual(min);
+      // devices view: `min` counts tailnet devices covered (cards + clique members), not card count —
+      // a fully-connected tailnet legitimately collapses into one clique card
       if (exact !== undefined) {
-        expect(s.total, `${label} must render every seeded device`).toBe(exact);
+        expect(s.covered, `${label}: ${s.covered} devices covered, tailnet has ${tailnet.length}`).toBe(exact);
+      } else {
+        expect(s.total, `${label}: ${s.total} nodes`).toBeGreaterThanOrEqual(min);
       }
       expect(s.visible, `${label}: ${s.visible}/${s.total} nodes visible`).toBe(s.total);
     }
@@ -272,8 +294,10 @@ test.describe('ACL Graph tab', () => {
     const devTab = tabButton(page, '📱 Devices');
     await devTab.click();
     await expect(devTab).toHaveClass(/tab-active/);
-    // read-only: no connection handles regardless of whether the tailnet has devices
-    await expect(graph(page).locator('.xy-handle')).toHaveCount(0);
+    // read-only: handles stay in the DOM (edges need handle bounds) but are hidden and inert
+    const hidden = graph(page).locator('.xy-handle.xy-handle--hidden');
+    await expect(hidden.first()).toBeInViewport(); // handle DOM kept (edges need bounds) but opacity 0
+    await expect(hidden.first()).toHaveCSS('opacity', '0');
     const cfgTab = tabButton(page, '🌐 Config');
     await cfgTab.click();
     await expect(cfgTab).toHaveClass(/tab-active/);
@@ -287,6 +311,9 @@ test.describe('ACL Graph tab', () => {
       item: 'alice@',
     });
     await tabButton(page, 'Graph').click();
+    // policy references do not materialise user cards: alice's card only exists once placed from the pane menu
+    await expect(graph(page).locator('[data-xy-node-id="al:alice@"]')).toHaveCount(0);
+    await placeUserCard(page, 1);
     await expectVisible(graph(page).locator('[data-xy-node-id="al:alice@"]'));
     // structural assertion: alice@ gains a src edge pointing to rule 0 (rule card copy not asserted)
     await expectVisible(graph(page).locator('path[data-xy-edge-id="s:0:alice@"]'));
@@ -365,7 +392,6 @@ test.describe('ACL Graph tab', () => {
     await dlg.locator('input:not([type=submit])').nth(1).fill('192.168.99.99');
     await dlg.locator('input[type=submit]').click();
     await expectVisible(toastSuccess(page, 'host created'));
-    await expectVisible(graph(page).locator(`[data-xy-node-id="al:${name}"]`).getByText('unreferenced'));
   });
 
   test('right-click create: new node lands at the click point instead of the fixed column layout', async ({ page }) => {
@@ -558,5 +584,675 @@ test.describe('ACL Graph tab', () => {
       await page.mouse.wheel(0, 240);
       expect(await vp.getAttribute('style')).toBe(style0);
     }
+  });
+
+  /** Generic edge menu opener: wait for the hit path to render, then right-click a point on it that is not covered by a node card */
+  async function openEdgeMenu(page: Page, edgeId: string) {
+    const scan = () =>
+      page.evaluate((id) => {
+        const p = document.querySelector(`path.xy-edge-hit[data-xy-edge-id="${id}"]`);
+        if (!p || !(p instanceof SVGPathElement)) return null;
+        const len = p.getTotalLength();
+        for (const t of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75]) {
+          const q = p.getPointAtLength(len * t);
+          const m = p.getScreenCTM();
+          if (!m) return null;
+          const x = m.a * q.x + m.c * q.y + m.e;
+          const y = m.b * q.x + m.d * q.y + m.f;
+          if (document.elementFromPoint(x, y)?.classList.contains('xy-edge-hit')) return { x, y };
+        }
+        return null;
+      }, edgeId);
+    await expect(graph(page).locator(`path.xy-edge-hit[data-xy-edge-id="${edgeId}"]`)).toBeAttached({
+      timeout: 5000,
+    });
+    let pt = await scan();
+    for (let i = 0; i < 15 && !pt; i++) {
+      await page.waitForTimeout(200);
+      pt = await scan();
+    }
+    expect(pt, `edge ${edgeId} hittable point`).not.toBeNull();
+    await page.mouse.click(pt!.x, pt!.y, { button: 'right' });
+    await expectVisible(ctxMenuItem(page, 'edge-delete'));
+  }
+
+  /** Open a pane-context menu at a blank spot and click one of its items */
+  async function paneMenu(page: Page, action: string) {
+    await page.waitForTimeout(600); // initial fit must settle before scanning
+    const [spot] = await blankPanePoints(page);
+    expect(spot, 'need a blank pane spot').toBeTruthy();
+    await page.mouse.click(spot!.x, spot!.y, { button: 'right' });
+    await ctxMenuItem(page, action).click();
+  }
+
+  /** Place a tailnet user card from the pane menu (option index in the user select, 1-based: 1 = alice@) */
+  async function placeUserCard(page: Page, index: number) {
+    await paneMenu(page, 'new-user-ref');
+    const dlg = overlay(page);
+    await dlg.locator('select').nth(0).selectOption({ index });
+    await dlg.locator('input[type=submit]').click();
+    await page.waitForTimeout(400);
+  }
+
+  /** Scan a clickable point on an edge hit path (display lines have no menu, so no ctx assertion) */
+  async function edgePoint(page: Page, edgeId: string) {
+    await expect(graph(page).locator(`path.xy-edge-hit[data-xy-edge-id="${edgeId}"]`)).toBeAttached({
+      timeout: 5000,
+    });
+    for (let i = 0; i < 20; i++) {
+      const pt = await page.evaluate((id) => {
+        const p = document.querySelector(`path.xy-edge-hit[data-xy-edge-id="${id}"]`);
+        if (!p || !(p instanceof SVGPathElement)) return null;
+        const len = p.getTotalLength();
+        for (const t of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65]) {
+          const q = p.getPointAtLength(len * t);
+          const m = p.getScreenCTM();
+          const x = m.a * q.x + m.c * q.y + m.e;
+          const y = m.b * q.x + m.d * q.y + m.f;
+          if (document.elementFromPoint(x, y)?.classList.contains('xy-edge-hit')) return { x, y };
+        }
+        return null;
+      }, edgeId);
+      if (pt) return pt;
+      await page.waitForTimeout(200);
+    }
+    throw new Error(`edge ${edgeId} has no hittable point`);
+  }
+
+  test('pane menu Place user card: card lands on the canvas, drag connects it to a rule, submit lands', async ({
+    page,
+  }) => {
+    await openGraphTab(page);
+    // users are tailnet identities; the graph entry drops the user's card on the canvas (no policy write),
+    // the connection is built with the graph's own drag mechanism
+    await paneMenu(page, 'new-user-ref');
+    const dlg = overlay(page);
+    const selects = dlg.locator('select');
+    // one select of tailnet users (option values carry an index prefix, so selection is by index)
+    await expect.poll(() => selOptions(page), { timeout: 10_000 }).toEqual([
+      ['------', 'alice@', 'bob@'],
+    ]);
+    await selects.nth(0).selectOption({ index: 2 });
+    await dlg.locator('input[type=submit]').click();
+    // placed card on the canvas: no edge yet (nothing written to the policy)
+    const card = graph(page).locator('[data-xy-node-id="al:bob@"]');
+    await expectVisible(card);
+    await expect(graph(page).locator('path[data-xy-edge-id^="d:0:bob@"]')).toHaveCount(0);
+    // graph-native connection: drag the card onto rule #0 (alias -> rule = src)
+    await dragConnect(page, card, graph(page).locator('[data-xy-node-id="rule:0"]'));
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="s:0:bob@"]'));
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expect.poll(() => getPolicy(), { timeout: 10_000 }).toContain('bob@');
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.acls[0].src).toContain('bob@');
+    expect(policy.acls[0].dst).toEqual(['*:*']);
+  });
+
+  test('ssh rule via canvas menu: users chip, action switch, checkPeriod, edges, check+submit lands ssh', async ({
+    page,
+  }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-ssh-rule');
+    const node = graph(page).locator('[data-xy-node-id="ssh:0"]');
+    await expectVisible(node);
+    await expectVisible(node.getByText('SSH #1'));
+
+    // users overlay-select is the second select on the card (the first is the action picker)
+    const users = node.locator('overlay-select input').nth(1);
+    await users.fill('alice@');
+    await users.press('Enter');
+    await expectVisible(node.locator('[data-chip="alice@"]'));
+
+    // action switch accept -> check
+    const action = node.locator('overlay-select input').first();
+    await action.fill('check');
+    await action.press('Enter');
+    await expectVisible(node.locator('[data-rule-action]').filter({ hasText: 'check' }));
+
+    // checkPeriod dialog
+    await node.locator('[data-ssh-period]').click();
+    const dlg = overlay(page);
+    await dlg.locator('input:not([type=submit])').first().fill('24h');
+    await dlg.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'checkPeriod updated'));
+
+    // src/dst edges: headscale ssh src/dst only accept usernames (not `*`), so wire alice@ both ways
+    // (the user card comes from the pane menu, not from the ssh reference)
+    await placeUserCard(page, 1);
+    const alice = graph(page).locator('[data-xy-node-id="al:alice@"]');
+    await dragConnect(page, alice, node);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="s:ssh:0:alice@"]'));
+    await dragConnect(page, node, alice);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="d:ssh:0:alice@"]'));
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expect.poll(() => getPolicy(), { timeout: 10_000 }).toContain('"ssh"');
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.ssh[0].action).toBe('check');
+    expect(policy.ssh[0].checkPeriod).toBe('24h');
+    expect(policy.ssh[0].users).toEqual(['alice@']);
+    expect(policy.ssh[0].src).toEqual(['alice@']);
+    expect(policy.ssh[0].dst).toEqual(['alice@']);
+  });
+
+  test('grant via canvas menu: default ip chip, app cap chip, edges; deleting all chips blocks check (ip or app required)', async ({
+    page,
+  }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-grant');
+    const node = graph(page).locator('[data-xy-node-id="gr:0"]');
+    await expectVisible(node);
+    await expectVisible(node.getByText('Grant #1'));
+    // new grant carries a default "*" ip chip (headscale rejects ip+app both empty)
+    await expectVisible(node.locator('[data-chip="*"]'));
+
+    const add = node.locator('overlay-select input');
+    await add.fill('drive:share');
+    await add.press('Enter');
+    await expectVisible(node.locator('[data-app="drive:share"]'));
+
+    const star = graph(page).locator('[data-xy-node-id="al:*"]');
+    await dragConnect(page, star, node);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="s:grant:0:*"]'));
+    await dragConnect(page, node, star);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="d:grant:0:*"]'));
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expect.poll(() => getPolicy(), { timeout: 10_000 }).toContain('"grants"');
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.grants[0].app['drive:share']).toEqual([]);
+    expect(policy.grants[0].src).toEqual(['*']);
+
+    // chip deletion: remove both chips -> card shows the ip-or-app warning, check is rejected
+    await node.locator('[data-app="drive:share"] button').click();
+    await node.locator('[data-chip="*"] button').click();
+    await expectVisible(node.getByText('grant needs ip or app'));
+    await checkBtn(page).click();
+    await expectVisible(page.locator('.alert-error', { hasText: 'ip and app can not both be empty' }));
+  });
+
+  test('nodeAttrs via canvas menu: cap chip + target edge, check+submit lands nodeAttrs and shows badges on devices', async ({
+    page,
+  }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-nodeattr');
+    const node = graph(page).locator('[data-xy-node-id="na:0"]');
+    await expectVisible(node);
+    const add = node.locator('overlay-select input');
+    await add.fill('randomize-client-port');
+    await add.press('Enter');
+    await expectVisible(node.locator('[data-chip="randomize-client-port"]'));
+
+    // nodeAttr targets are src-side only: alias -> card works, card -> alias is refused
+    const star = graph(page).locator('[data-xy-node-id="al:*"]');
+    await dragConnect(page, star, node);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="s:nodeattr:0:*"]'));
+    await dragConnect(page, node, star);
+    await expect(graph(page).locator('path[data-xy-edge-id^="d:nodeattr:"]')).toHaveCount(0);
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expect.poll(() => getPolicy(), { timeout: 10_000 }).toContain('nodeAttrs');
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.nodeAttrs[0].target).toEqual(['*']);
+    expect(policy.nodeAttrs[0].attr).toEqual(['randomize-client-port']);
+
+    // devices view: the granted capability shows as a badge on every device card
+    await tabButton(page, '📱 Devices').click();
+    await page.waitForTimeout(900);
+    const badge = graph(page).locator('[data-cap="⚡randomize-client-port"]');
+    await expect(badge.first()).toBeVisible();
+  });
+
+  test('route auto-approval dialog: node per cidr, approver edge, check+submit lands autoApprovers', async ({
+    page,
+  }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-route-approval');
+    const dlg = overlay(page);
+    await dlg.locator('input:not([type=submit])').first().fill('10.0.0.0/24');
+    const approvers = columnBox(dlg, '👥 Members');
+    await pickInto(page, approvers, { category: 'User', item: 'alice@' });
+    await dlg.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'route approval set'));
+    const node = graph(page).locator('[data-xy-node-id="aa:10.0.0.0/24"]');
+    await expectVisible(node);
+    await expectVisible(graph(page).locator('[data-xy-node-id="al:10.0.0.0/24"]'));
+    // the approver is a tailnet user: its card comes from the pane menu, the edge renders once the card is on the canvas
+    await placeUserCard(page, 1);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="s:aa:10.0.0.0/24:alice@"]'));
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expect.poll(() => getPolicy(), { timeout: 10_000 }).toContain('autoApprovers');
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.autoApprovers.routes['10.0.0.0/24']).toEqual(['alice@']);
+  });
+
+  test('exit node auto-approval dialog: node + approver edge lands exitNode', async ({ page }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-exit-approval');
+    const dlg = overlay(page);
+    const approvers = columnBox(dlg, '👥 Members');
+    await pickInto(page, approvers, { category: 'User', item: 'bob@' });
+    await dlg.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'exit node approval set'));
+    const node = graph(page).locator('[data-xy-node-id="aa:exitNode"]');
+    await expectVisible(node);
+    // bob's card comes from the pane menu; the approver edge renders once the card exists
+    await placeUserCard(page, 2);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="s:aa:exitNode:bob@"]'));
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expect.poll(() => getPolicy(), { timeout: 10_000 }).toContain('exitNode');
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.autoApprovers.exitNode).toEqual(['bob@']);
+  });
+
+  test('tag ownership lives in the tag card; the dashed line is pure display, drawn only while the user card is on the canvas', async ({
+    page,
+  }) => {
+    await openGraphTab(page);
+    // seed policy: tagOwners {tag:test: [alice@]}; the owner chip is the real data
+    const tag = graph(page).locator('[data-xy-node-id="al:tag:test"]');
+    await expectVisible(tag);
+    await expectVisible(tag.locator('[data-chip="alice@"]'));
+    // policy references do not materialise user cards: no card, no ownership line
+    await expect(graph(page).locator('[data-xy-node-id="al:alice@"]')).toHaveCount(0);
+    await expect(graph(page).locator('path[data-xy-edge-id="own:tag:test:alice@"]')).toHaveCount(0);
+
+    // placing alice's card draws the display line (dashed, below the solid rule edges)
+    await placeUserCard(page, 1);
+    const card = graph(page).locator('[data-xy-node-id="al:alice@"]');
+    await expectVisible(card);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="own:tag:test:alice@"]'));
+    // user cards render solid; the ownership line is dashed
+    await expect(card.locator('div').first()).not.toHaveClass(/border-dashed/);
+    const dashed = await page.evaluate(() => {
+      const svg = document.querySelector('div[type="acl-graph"] .xy-edge-layer');
+      return [...svg!.querySelectorAll('path.xy-edge')].filter((p) =>
+        p.classList.contains('xy-edge--dashed'),
+      ).length;
+    });
+    expect(dashed).toBeGreaterThanOrEqual(1);
+
+    // the display line has no context menu (nothing to do on it)
+    const pt = await edgePoint(page, 'own:tag:test:alice@');
+    await page.mouse.click(pt.x, pt.y, { button: 'right' });
+    await expect(overlay(page).locator('button[data-ctx]')).toHaveCount(0);
+
+    // the data is controlled by the chip inside the tag card: removing it drops the line, keeps the card
+    await tag.locator('[data-chip="alice@"] button').click();
+    await expect(graph(page).locator('path[data-xy-edge-id="own:tag:test:alice@"]')).toHaveCount(0);
+    await expectVisible(card);
+    // graph edits land in the form model; submit pushes them to the backend
+    await page.locator('input[type=submit]').click();
+    await expect.poll(() => getPolicy(), { timeout: 10_000 }).toContain('"tagOwners":{}');
+  });
+
+  test('group membership: chip data on the group card, display line only while the user card is placed', async ({
+    page,
+  }) => {
+    await openGraphTab(page);
+    const name = 'e2egrp-' + Date.now().toString(36);
+    await paneMenu(page, 'new-group');
+    const dlg = overlay(page);
+    await dlg.locator('input:not([type=submit])').first().fill(name);
+    await pickInto(page, columnBox(dlg, '👥 Members'), { category: 'User', item: 'alice@' });
+    await dlg.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'group created'));
+    const group = graph(page).locator(`[data-xy-node-id="al:group:${name}"]`);
+    await expectVisible(group.locator('[data-chip="alice@"]'));
+    // member data is on the card, no user card on the canvas -> no display line
+    await expect(graph(page).locator(`path[data-xy-edge-id="mem:group:${name}:alice@"]`)).toHaveCount(0);
+    // placing the user card draws the display line
+    await placeUserCard(page, 1);
+    await expectVisible(graph(page).locator(`path[data-xy-edge-id="mem:group:${name}:alice@"]`));
+    // removing the member chip drops the line and the data
+    await group.locator('[data-chip="alice@"] button').click();
+    await expect(graph(page).locator(`path[data-xy-edge-id="mem:group:${name}:alice@"]`)).toHaveCount(0);
+    await page.locator('input[type=submit]').click();
+    await expect.poll(() => getPolicy(), { timeout: 10_000 }).toContain('"groups":{}');
+  });
+
+  /** Click an overlay-select input and pick one suggestion from the open panel */
+  async function pickOption(page: Page, input: Locator, text: string) {
+    await input.click();
+    const opt = overlay(page).locator('[data-overlay-option]').filter({ hasText: text }).first();
+    await expectVisible(opt);
+    await opt.click();
+    await page.waitForTimeout(250);
+  }
+
+  test('approval card edits: add/remove approver chips land routes', async ({ page }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-route-approval');
+    const dlg = overlay(page);
+    await dlg.locator('input:not([type=submit])').first().fill('10.0.0.0/24');
+    await pickInto(page, columnBox(dlg, '👥 Members'), { category: 'User', item: 'alice@' });
+    await dlg.locator('input[type=submit]').click();
+    const node = graph(page).locator('[data-xy-node-id="aa:10.0.0.0/24"]');
+    await expectVisible(node.locator('[data-chip="alice@"]'));
+
+    // the card picker adds a second approver; submit lands it in the routes record
+    const add = node.locator('overlay-select input').last();
+    await pickOption(page, add, 'bob@');
+    await expectVisible(node.locator('[data-chip="bob@"]'));
+    await page.locator('input[type=submit]').click();
+    await expect
+      .poll(async () => JSON.parse(await getPolicy()).autoApprovers?.routes?.['10.0.0.0/24'], { timeout: 10_000 })
+      .toEqual(['alice@', 'bob@']);
+
+    // chip ❌ removes the approver from the record
+    await node.locator('[data-chip="bob@"] button').click();
+    await page.locator('input[type=submit]').click();
+    await expect
+      .poll(async () => JSON.parse(await getPolicy()).autoApprovers?.routes?.['10.0.0.0/24'], { timeout: 10_000 })
+      .toEqual(['alice@']);
+  });
+
+  test('route card cidr editor renames the key; header keeps a plain Route label', async ({ page }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-route-approval');
+    const dlg = overlay(page);
+    await dlg.locator('input:not([type=submit])').first().fill('10.0.0.0/24');
+    await pickInto(page, columnBox(dlg, '👥 Members'), { category: 'User', item: 'alice@' });
+    await dlg.locator('input[type=submit]').click();
+    const node = graph(page).locator('[data-xy-node-id="aa:10.0.0.0/24"]');
+    await expectVisible(node.getByText('✅ Route'));
+    // the header carries no cidr: the editor row shows it exactly once
+    await expect(node.getByText('Route 10.0.0.0/24')).toHaveCount(0);
+
+    const cidr = node.locator('overlay-select input').first();
+    await cidr.click();
+    await cidr.fill('10.1.0.0/24');
+    await cidr.press('Enter');
+    await expectVisible(graph(page).locator('[data-xy-node-id="aa:10.1.0.0/24"]'));
+    await expect(graph(page).locator('[data-xy-node-id="aa:10.0.0.0/24"]')).toHaveCount(0);
+    // the approver card is placed from the pane menu (the edge renders once the card is on the canvas)
+    await placeUserCard(page, 1);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="s:aa:10.1.0.0/24:alice@"]'));
+
+    await page.locator('input[type=submit]').click();
+    await expect
+      .poll(async () => JSON.parse(await getPolicy()).autoApprovers?.routes?.['10.1.0.0/24'], { timeout: 10_000 })
+      .toEqual(['alice@']);
+    expect(JSON.parse(await getPolicy()).autoApprovers?.routes?.['10.0.0.0/24']).toBeUndefined();
+  });
+
+  test('Set ports shows only on acl dst edges; ssh dst edge menu has delete without ports', async ({ page }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-ssh-rule');
+    const node = graph(page).locator('[data-xy-node-id="ssh:0"]');
+    const users = node.locator('overlay-select input').nth(1);
+    await users.fill('alice@');
+    await users.press('Enter');
+    await placeUserCard(page, 1);
+    const alice = graph(page).locator('[data-xy-node-id="al:alice@"]');
+    await dragConnect(page, alice, node);
+    await dragConnect(page, node, alice);
+    await expectVisible(graph(page).locator('path[data-xy-edge-id="d:ssh:0:alice@"]'));
+
+    // ssh dst edge: Delete present, Set ports absent (ports only exist on acl destinations)
+    await openEdgeMenu(page, 'd:ssh:0:alice@');
+    await expect(ctxMenuItem(page, 'edge-delete')).toBeVisible();
+    await expect(ctxMenuItem(page, 'edge-port')).toHaveCount(0);
+
+    // acl dst edge (seed rule * -> *:*) keeps Set ports
+    await openDstEdgeMenu(page);
+    await page.keyboard.press('Escape');
+  });
+
+  test('grant port-list chip renders as one badge, not per-character badges', async ({ page }) => {
+    await openGraphTab(page);
+    await paneMenu(page, 'new-grant');
+    const node = graph(page).locator('[data-xy-node-id="gr:0"]');
+    const add = node.locator('overlay-select input');
+    await add.fill('tcp:443,8080');
+    await add.press('Enter');
+    await expectVisible(node.locator('[data-chip="tcp:443,8080"]'));
+    // default "*" + tcp:443,8080: exactly two chips, no single-character splits
+    await expect(node.locator('[data-chip]')).toHaveCount(2);
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+  });
+
+  test('alias nodes display the stripped name with the full alias as title', async ({ page }) => {
+    await openGraphTab(page);
+    const node = graph(page).locator('[data-xy-node-id="al:tag:test"]');
+    await expectVisible(node.locator('span[title="tag:test"]'));
+    await expect(node.locator('span[title="tag:test"]')).toHaveText('test');
+    await expectVisible(node.getByText('TAG'));
+  });
+
+  test('duplicate list values render without NG0955 track collisions', async ({ page }) => {
+    const msgs: string[] = [];
+    page.on('console', (m) => msgs.push(m.text()));
+    const ctx = await api();
+    const policy = JSON.stringify({
+      acls: [{ action: 'accept', src: ['*'], dst: ['*:*'] }],
+      tagOwners: { 'tag:test': ['alice@'] },
+      nodeAttrs: [{ target: ['*'], attr: ['cap-a', 'cap-a'] }],
+      autoApprovers: { routes: { '10.0.0.0/24': ['alice@', 'alice@'] } },
+    });
+    const put = await ctx.put('/api/v1/policy', { data: { policy } });
+    expect(put.status(), await put.text()).toBe(200);
+    await ctx.dispose();
+    await page.reload();
+    await openGraphTab(page);
+    await tabButton(page, 'View').click();
+    await page.waitForTimeout(800);
+    expect(msgs.filter((m) => m.includes('NG0955'))).toEqual([]);
+  });
+
+  test('group card edits: add/remove member chips land groups', async ({ page }) => {
+    await openGraphTab(page);
+    const name = 'e2egrp-' + Date.now().toString(36);
+    await paneMenu(page, 'new-group');
+    const dlg = overlay(page);
+    await dlg.locator('input:not([type=submit])').first().fill(name);
+    await pickInto(page, columnBox(dlg, '👥 Members'), { category: 'User', item: 'alice@' });
+    await dlg.locator('input[type=submit]').click();
+    const node = graph(page).locator(`[data-xy-node-id="al:group:${name}"]`);
+    await expectVisible(node.locator('[data-chip="alice@"]'));
+
+    // card picker adds a member; submit lands it in groups[name]
+    const add = node.locator('overlay-select input');
+    await add.fill('bob@');
+    await add.press('Enter');
+    await expectVisible(node.locator('[data-chip="bob@"]'));
+    await page.locator('input[type=submit]').click();
+    await expect
+      .poll(async () => JSON.parse(await getPolicy()).groups?.[`group:${name}`], { timeout: 10_000 })
+      .toEqual(['alice@', 'bob@']);
+
+    // chip ❌ removes the member
+    await node.locator('[data-chip="bob@"] button').click();
+    await page.locator('input[type=submit]').click();
+    await expect
+      .poll(async () => JSON.parse(await getPolicy()).groups?.[`group:${name}`], { timeout: 10_000 })
+      .toEqual(['alice@']);
+  });
+
+  test('host card ip editor lands hosts', async ({ page }) => {
+    await openGraphTab(page);
+    const name = 'e2ehost-' + Date.now().toString(36);
+    await paneMenu(page, 'new-host');
+    const dlg = overlay(page);
+    await dlg.locator('input:not([type=submit])').first().fill(name);
+    await dlg.locator('input:not([type=submit])').nth(1).fill('192.168.99.99');
+    await dlg.locator('input[type=submit]').click();
+    const node = graph(page).locator(`[data-xy-node-id="al:${name}"]`);
+    await expectVisible(node.getByText('➡️ 192.168.99.99'));
+
+    const ip = node.locator('overlay-select input');
+    await ip.click();
+    await ip.fill('10.9.9.9');
+    await ip.press('Enter');
+    await expectVisible(node.getByText('➡️ 10.9.9.9'));
+    await page.locator('input[type=submit]').click();
+    await expect
+      .poll(async () => JSON.parse(await getPolicy()).hosts?.[name], { timeout: 10_000 })
+      .toBe('10.9.9.9');
+  });
+
+  test('tag card adds owners (users/groups/tags all accepted)', async ({ page }) => {
+    // seed a group so the card offers group: owners
+    const ctx = await api();
+    const policy = JSON.stringify({
+      acls: [{ action: 'accept', src: ['*'], dst: ['*:*'] }],
+      tagOwners: { 'tag:test': ['alice@'] },
+      groups: { 'group:dev': ['alice@'] },
+    });
+    const put = await ctx.put('/api/v1/policy', { data: { policy } });
+    expect(put.status(), await put.text()).toBe(200);
+    await ctx.dispose();
+    await page.reload();
+    await openGraphTab(page);
+    await paneMenu(page, 'new-tag-owner');
+    const dlg = overlay(page);
+    await dlg.locator('input:not([type=submit])').first().fill('tag:e2etag');
+    await pickInto(page, columnBox(dlg, '👥 Members'), { category: 'User', item: 'alice@' });
+    await dlg.locator('input[type=submit]').click();
+    const node = graph(page).locator('[data-xy-node-id="al:tag:e2etag"]');
+    await expectVisible(node.locator('[data-chip="alice@"]'));
+
+    // owner suggestions include groups, and the card accepts group: values
+    const add = node.locator('overlay-select input');
+    await add.click();
+    const opt = overlay(page).locator('[data-overlay-option]').filter({ hasText: 'group:dev' }).first();
+    await expect(opt, 'group owner suggestion').toHaveCount(1);
+    await opt.click();
+    await expectVisible(node.locator('[data-chip="group:dev"]'));
+    await page.locator('input[type=submit]').click();
+    await expect
+      .poll(async () => JSON.parse(await getPolicy()).tagOwners?.['tag:e2etag'], { timeout: 10_000 })
+      .toEqual(['alice@', 'group:dev']);
+  });
+});
+
+test.describe('ACL Graph 补充覆盖(复制设备 / focus / fit view / 删除整条规则)', () => {
+  test.beforeEach(async ({ page }) => {
+    await resetPolicyToSeed();
+    await login(page);
+    await page.goto('/dashboard/acl');
+  });
+
+  test.afterEach(async () => {
+    await resetPolicyToSeed();
+  });
+
+  test('alias 卡片右键复制展开的设备列表(剪贴板 + toast)', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    // seed 没有 tag:web 定义; 先写入 tagOwners 让 al:tag:web alias 卡片出现 (tailnet 有 web1/web2)
+    const ctx = await api();
+    await ctx.put('/api/v1/policy', {
+      data: {
+        policy: JSON.stringify({
+          acls: [{ action: 'accept', src: ['*'], dst: ['*:*'] }],
+          tagOwners: { 'tag:web': ['alice@'] },
+        }),
+      },
+    });
+    await ctx.dispose();
+    await page.reload();
+    await openGraphTab(page);
+    const header = graph(page).locator('[data-xy-node-id="al:tag:web"]').locator('span').first();
+    const box = (await header.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+    await expectVisible(ctxMenuItem(page, 'alias-copy-devices'));
+    await ctxMenuItem(page, 'alias-copy-devices').click();
+    await expectVisible(
+      page.locator('.alert-success').filter({ hasText: 'copied 2 devices expanded from tag:web' }),
+    );
+    // clipboard writes land as CRLF in chromium; split on \r?\n
+    const clip = await page.evaluate(async () => await navigator.clipboard.readText());
+    expect(clip.split(/\r?\n/).filter(Boolean).sort()).toEqual(['web1', 'web2']);
+  });
+
+  test('fit view 菜单项把拖走的节点收回到可视区', async ({ page }) => {
+    await openGraphTab(page);
+    // 把第一张规则卡拖到远处，破坏 fit 后的视野
+    const card = graph(page).locator('[data-xy-node-id="rule:0"]');
+    const a = (await card.locator('.xy-handle--left').boundingBox())!;
+    await page.mouse.move(a.x + 5, a.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(1300, 850, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+
+    const spot = await blankPanePoints(page, 1);
+    await page.mouse.click(spot[0].x, spot[0].y, { button: 'right' });
+    await ctxMenuItem(page, 'fit-view').click();
+    await page.waitForTimeout(900); // fit 动画
+
+    const allVisible = await page.evaluate(() => {
+      const pane = document.querySelector('div[type="acl-graph"] .xy-pane')!.getBoundingClientRect();
+      const nodes = [...document.querySelectorAll('div[type="acl-graph"] .xy-node')];
+      return nodes.filter((n) => {
+        const r = n.getBoundingClientRect();
+        return r.right > pane.left && r.left < pane.right && r.bottom > pane.top && r.top < pane.bottom;
+      }).length;
+    });
+    const total = await graph(page).locator('.xy-node').count();
+    expect(allVisible).toBe(total);
+  });
+
+  test('dst 边右键菜单的 Delete [rule #n] 删除整条规则(合并组全部成员)', async ({ page }) => {
+    await openGraphTab(page);
+    await openDstEdgeMenu(page);
+    await expectVisible(ctxMenuItem(page, 'edge-delete-rule'));
+    await ctxMenuItem(page, 'edge-delete-rule').click();
+    await expect(graph(page).locator('[data-xy-node-id="rule:0"]')).toHaveCount(0);
+    // 图形删除同步到 View 表单: acls 行清空
+    await tabButton(page, 'View').click();
+    await expectVisible(fieldset(page, 'acls'));
+    await expect(fieldset(page, 'acls').locator('button.btn-circle.btn-error:not(.btn-xs)')).toHaveCount(0);
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expect
+      .poll(async () => JSON.parse(await getPolicy()).acls?.length ?? 0, { timeout: 10_000 })
+      .toBe(0);
+  });
+
+  test('设备视图 focus: 聚焦一张设备卡后其余淡出, 清除 focus 恢复', async ({ page }) => {
+    // 单向规则: 设备之间不是完全互达, 不会触发 clique 合并, 每张设备都是独立卡片
+    const ctx = await api();
+    await ctx.put('/api/v1/policy', {
+      data: { policy: JSON.stringify({ acls: [{ action: 'accept', src: ['alice@'], dst: ['bob@:22'] }] }) },
+    });
+    await ctx.dispose();
+    await page.reload();
+    await tabButton(page, '📱 Devices').click();
+    await page.waitForTimeout(1200);
+
+    const focused = graph(page).locator('[data-xy-node-id="dev:laptop-alice"]');
+    await expectVisible(focused);
+    const box = (await focused.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + 10, { button: 'right' });
+    await ctxMenuItem(page, 'device-focus').click();
+    await page.waitForTimeout(300);
+    // xy-node 的直接子元素是组件宿主(acl-device-node), 卡片根 div 在其内
+    await expect(focused.locator('div').first()).toHaveClass(/ring-primary/);
+    await expect(graph(page).locator('[data-xy-node-id="dev:bob-laptop"]').locator('div').first()).toHaveClass(/opacity-25/);
+    // edges 只剩与 focus 相关的边
+    await expect(graph(page).locator('path[data-xy-edge-id^="e:"]')).toHaveCount(1);
+
+    const box2 = (await focused.boundingBox())!;
+    await page.mouse.click(box2.x + box2.width / 2, box2.y + 10, { button: 'right' });
+    await ctxMenuItem(page, 'focus-clear').click();
+    await page.waitForTimeout(300);
+    await expect(graph(page).locator('[data-xy-node-id="dev:bob-laptop"]').locator('div').first()).not.toHaveClass(/opacity-25/);
   });
 });

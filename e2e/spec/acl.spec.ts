@@ -231,10 +231,10 @@ test.describe('ACL 页面', () => {
     const period = fieldRow(ssh, 'checkPeriod').first().locator('input');
 
     await period.fill('999h');
-    await expectVisible(ssh.getByText(/duration like 24h/));
+    await expectVisible(ssh.getByText(/Go duration \(e\.g\. 24h, up to 168h\)/));
 
     await period.fill('always');
-    await expect(ssh.getByText(/duration like 24h/)).toHaveCount(0);
+    await expect(ssh.getByText(/Go duration \(e\.g\. 24h, up to 168h\)/)).toHaveCount(0);
     await checkBtn(page).click();
     await expectVisible(toastSuccess(page, 'Policy check passed'));
   });
@@ -248,6 +248,53 @@ test.describe('ACL 页面', () => {
     await setEditorValue(page, '{"routes": []}');
     await checkBtn(page).click();
     await expectVisible(toastError(page, /legacy key\(s\) routes/));
+  });
+
+  test('grants: 新增条目 src/dst/ip 并 check+submit 落库 (headscale v0.29 grants)', async ({ page }) => {
+    const grants = fieldset(page, 'grants');
+    await rowAddBtn(grants).click();
+    const src = columnBox(grants, 'src').first();
+    const dst = columnBox(grants, 'dst').first();
+    await pickInto(page, src, { category: 'User', item: 'alice' });
+    await pickInto(page, dst, { category: 'User', item: 'bob' });
+    // ip 是 editable-select (CDK menu), 从菜单选 tcp:22
+    await grants.locator('div[role=button]').filter({ hasText: '[Select]' }).first().click();
+    const menu = page.locator('.cdk-overlay-pane').last();
+    await menu.locator('button, [role=menuitem]').filter({ hasText: 'tcp:22' }).first().click();
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'update ACL success'));
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.grants[0].src).toEqual(['alice@']);
+    expect(policy.grants[0].dst).toEqual(['bob@']);
+    expect(policy.grants[0].ip).toEqual(['tcp:22']);
+  });
+
+  test('grants: 空 ip 且空 app 时 check 被后端拒绝 (ErrGrantMissingIPOrApp 透传)', async ({ page }) => {
+    await page.locator('label[role=tab]').filter({ hasText: 'Editor' }).click();
+    const editor = page.locator('.monaco-editor');
+    await expectVisible(editor);
+    await setEditorValue(
+      page,
+      '{"grants":[{"src":["alice@"],"dst":["*"],"ip":[],"app":{}}]}',
+    );
+    await checkBtn(page).click();
+    await expectVisible(toastError(page, /ip and app can not both be empty/));
+  });
+
+  test('grants: app 搭配 autogroup:internet 目标被后端拒绝 (ErrGrantAppWithAutogroupInternet 透传)', async ({
+    page,
+  }) => {
+    await page.locator('label[role=tab]').filter({ hasText: 'Editor' }).click();
+    const editor = page.locator('.monaco-editor');
+    await expectVisible(editor);
+    await setEditorValue(
+      page,
+      '{"grants":[{"src":["alice@"],"dst":["autogroup:internet"],"ip":["tcp:22"],"app":{"tailscale.com/cap/drive":[{}]}}]}',
+    );
+    await checkBtn(page).click();
+    await expectVisible(toastError(page, /cannot use app grants with autogroup:internet/));
   });
 
   test('Editor tab 的后端校验错误透传', async ({ page }) => {
@@ -451,5 +498,153 @@ test.describe('ACL 状态循环(反复增/删/改/同步)', () => {
     await pickerCategory(page, 'Autogroup').click();
     await expect(pickerItem(page, 'autogroup:member')).toBeVisible();
     await expect(pickerItem(page, 'autogroup:danger-all')).toHaveCount(0);
+  });
+});
+
+test.describe('ACL 补充覆盖(行删除 / View proto / View autoApprovers)', () => {
+  test.beforeEach(async ({ page }) => {
+    await resetPolicyToSeed();
+    await login(page);
+    await page.goto('/dashboard/acl');
+    await page.getByRole('tab', { name: 'View' }).click();
+    await expectVisible(fieldset(page, 'acls'));
+  });
+
+  test.afterEach(async () => {
+    await resetPolicyToSeed();
+  });
+
+  test('acls 整行删除(红色 delete 圆按钮)后 check+submit 落库为空数组', async ({ page }) => {
+    const acls = fieldset(page, 'acls');
+    // 行删除是 btn-circle btn-error(无 btn-xs); badge 的红叉是 btn-xs，必须排除
+    const rowDelete = acls.locator('button.btn-circle.btn-error:not(.btn-xs)');
+    await expect(rowDelete).toHaveCount(1);
+    await rowDelete.first().click();
+    await expect(rowDelete).toHaveCount(0);
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'update ACL success'));
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.acls ?? []).toHaveLength(0);
+    // 种子里的 tagOwners 不受行删除影响
+    expect(policy.tagOwners['tag:test']).toEqual(['alice@']);
+  });
+
+  test('View proto editable-select 选 tcp 后 check+submit 落库', async ({ page }) => {
+    const acls = fieldset(page, 'acls');
+    const protoRow = fieldRow(acls, 'proto').first();
+    await protoRow.locator('.cdk-menu-trigger').click();
+    await expectVisible(overlay(page));
+    await overlay(page).locator('li button').filter({ hasText: 'tcp' }).first().click();
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'update ACL success'));
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.acls[0].proto).toBe('tcp');
+  });
+
+  test('View autoApprovers: 新增 route cidr + 审批人, exitNode 审批人, check+submit 落库', async ({
+    page,
+  }) => {
+    const aa = fieldset(page, 'autoApprovers');
+    // routes: 填 cidr -> 选审批人 -> 行 + 提交
+    await aa.locator('input[placeholder="cidr"]').fill('10.9.0.0/16');
+    await pickInto(page, columnBox(aa, 'approvers'), { category: 'User', item: 'alice' });
+    await rowAddBtn(aa.locator('fieldset:has(> legend:text-is("routes"))')).click();
+
+    // exitNode: 独立的 badge 列
+    await pickInto(page, columnBox(aa, 'exitNode'), { category: 'User', item: 'bob' });
+
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'update ACL success'));
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.autoApprovers.routes['10.9.0.0/16']).toEqual(['alice@']);
+    expect(policy.autoApprovers.exitNode).toEqual(['bob@']);
+  });
+
+  test('Editor 独有段落: tests 通过 check 并随 submit 落库', async ({ page }) => {
+    await page.locator('label[role=tab]').filter({ hasText: 'Editor' }).click();
+    await expectVisible(page.locator('.monaco-editor'));
+    await setEditorValue(
+      page,
+      JSON.stringify({
+        acls: [{ action: 'accept', src: ['alice@'], dst: ['bob@:22'] }],
+        tests: [{ src: 'alice@', accept: ['bob@:22'], deny: ['bob@:443'] }],
+      }),
+    );
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'update ACL success'));
+    const policy = JSON.parse(await getPolicy());
+    expect(policy.tests[0].accept).toEqual(['bob@:22']);
+    expect(policy.tests[0].deny).toEqual(['bob@:443']);
+  });
+
+  test('Editor 独有: nodeAttrs ipPool 被后端拒绝 (透传)', async ({ page }) => {
+    await page.locator('label[role=tab]').filter({ hasText: 'Editor' }).click();
+    await expectVisible(page.locator('.monaco-editor'));
+    await setEditorValue(
+      page,
+      JSON.stringify({ nodeAttrs: [{ target: ['*'], attr: ['drive:share'], ipPool: '100.80.0.0/16' }] }),
+    );
+    await checkBtn(page).click();
+    await expectVisible(toastError(page, /ipPool/i));
+  });
+
+  test('Editor 独有: ssh acceptEnv 通过 check (0.29.7 起入线)', async ({ page }) => {
+    await page.locator('label[role=tab]').filter({ hasText: 'Editor' }).click();
+    await expectVisible(page.locator('.monaco-editor'));
+    await setEditorValue(
+      page,
+      JSON.stringify({
+        ssh: [{ action: 'accept', src: ['alice@'], dst: ['alice@'], users: ['alice@'], acceptEnv: ['SSH_USER'] }],
+      }),
+    );
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+  });
+
+  test('Editor: 非法 JSON 失焦给出 toast 且不抛异常, 表单模型保留上一个合法值', async ({ page }) => {
+    await page.locator('label[role=tab]').filter({ hasText: 'Editor' }).click();
+    await expectVisible(page.locator('.monaco-editor'));
+    // 先写入合法 JSON 并失焦回写 (用原始 mouse 点击制造 blur, body locator 会被 html 拦截)
+    await setEditorValue(page, '{"acls":[{"action":"accept","src":["*"],"dst":["*:*"]}]}');
+    await page.mouse.click(700, 950);
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    // 再写入残缺 JSON 失焦: 必须给 toast, 模型仍是上一份合法值
+    await page.evaluate(() => window.monaco.editor.getModels()[0].setValue('{ "acls": ['));
+    await page.locator('.monaco-editor .view-lines').click(); // 聚焦后 blur 才触发回写
+    await page.mouse.click(700, 950);
+    await expectVisible(toastError(page, /not valid JSON/));
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+  });
+
+  test('Editor 独有: # 元数据成员被 headscale 剥离后 check 通过', async ({ page }) => {
+    await page.locator('label[role=tab]').filter({ hasText: 'Editor' }).click();
+    await expectVisible(page.locator('.monaco-editor'));
+    await setEditorValue(
+      page,
+      JSON.stringify({
+        '#editor-note': 'keep me out of the wire policy',
+        acls: [{ action: 'accept', src: ['*'], dst: ['*:*'] }],
+      }),
+    );
+    await checkBtn(page).click();
+    await expectVisible(toastSuccess(page, 'Policy check passed'));
+    await page.locator('input[type=submit]').click();
+    await expectVisible(toastSuccess(page, 'update ACL success'));
+    // headscale 只在解析时剥离 # 成员(stripMetadataMembers)，存储的策略原样保留，可再次编辑
+    const policy = JSON.parse(await getPolicy());
+    expect(policy['#editor-note']).toBe('keep me out of the wire policy');
+    expect(policy.acls[0].src).toEqual(['*']);
   });
 });

@@ -20,6 +20,13 @@ import type { CliqueData } from '../../graph';
       <div class="flex items-center gap-1.5">
         <span class="badge badge-primary badge-sm">🔁</span>
       </div>
+      @if (d().caps.length) {
+        <div class="mt-1 flex flex-wrap gap-1">
+          @for (c of d().caps; track c) {
+            <span class="badge badge-secondary badge-xs font-mono" [attr.data-cap]="c">{{ c }}</span>
+          }
+        </div>
+      }
       <div
         class="mt-1 cursor-pointer text-xs opacity-60 hover:opacity-100"
         (pointerdown)="$event.stopPropagation()"

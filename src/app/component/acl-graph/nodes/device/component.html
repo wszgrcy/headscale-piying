@@ -10,9 +10,26 @@
     @if (d().user) {
       <span class="badge badge-primary badge-outline badge-xs">{{ d().user }}</span>
     }
-    @for (t of d().tags; track t) {
+    @for (t of d().tags; track t + ':' + $index) {
       <span class="badge badge-accent badge-xs">{{ t.replace('tag:', '') }}</span>
     }
+    @if (!d().online) {
+      <span class="badge badge-xs badge-warning">offline</span>
+    }
   </div>
+  @if (d().routes.length) {
+    <div class="mt-1 flex flex-wrap items-center gap-1">
+      @for (r of d().routes; track r + ':' + $index) {
+        <span class="badge badge-info badge-xs" [attr.data-route]="r">📶 {{ r }}</span>
+      }
+    </div>
+  }
+  @if (d().caps.length) {
+    <div class="mt-1 flex flex-wrap items-center gap-1">
+      @for (c of d().caps; track c + ':' + $index) {
+        <span class="badge badge-xs border-dashed" [attr.data-cap]="c">{{ c }}</span>
+      }
+    </div>
+  }
   <div class="mt-1 text-xs opacity-60">{{ d().ip }}</div>
 </div>

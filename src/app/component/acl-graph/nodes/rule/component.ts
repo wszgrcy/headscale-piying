@@ -4,11 +4,23 @@ import { OverlaySelect } from '../../../overlay-select/component';
 import { ToastService } from '../../../../service/toast.service';
 import type { XYNode } from '../../../xyflow/types';
 import type { RuleData } from '../../graph';
-import { PROTO_OPTIONS } from '../../alias';
+import {
+  CAP_OPTIONS,
+  PROTO_OPTIONS,
+  isApproverValue,
+  isCapName,
+  isIpOrCidr,
+  isProtoValue,
+  isSshUserValue,
+  isValidIpPort,
+} from '../../../../acl';
+import type { Sec } from '../../../../acl';
 
 /**
- * Rule node: rule header (action) + protocol chip list.
- * Protocol add/remove only emits events; policy write-back is handled by the outer AclGraphFCC.
+ * Rule node: one card per section (acl / ssh / grant / nodeAttr / autoApprover).
+ * src/dst stay graph edges; the card carries section-specific chips (proto for acl,
+ * users for ssh, ip/app/via for grant, attr for nodeAttr). All edits emit events;
+ * policy write-back is handled by the outer AclGraphFCC.
  */
 @Component({
   selector: 'acl-rule-node',
@@ -19,24 +31,94 @@ import { PROTO_OPTIONS } from '../../alias';
 })
 export class AclRuleNode {
   readonly node = input.required<XYNode>();
+  /** Per-section chip picker options, supplied by the outer component */
+  readonly chipOptions = input<Record<Sec, string[]>>({} as Record<Sec, string[]>);
+  /** Cidr suggestions for route approval nodes (existing route keys + device cidrs) */
+  readonly cidrOptions = input<string[]>([]);
+  /** Change the cidr key of a route approval entry (outer component moves routes[old] to routes[new]) */
+  readonly editCidr = output<{ key: string; cidr: string }>();
   /** Add protocol (selectable only when unconfigured): outer component writes to the group's leading entry */
   readonly addProto = output<{ index: number; proto: string }>();
   /** Remove protocol chip */
   readonly removeProto = output<{ index: number; proto: string }>();
+  /** Add a section chip (the outer component infers users / ip / app / via / attr from the value) */
+  readonly addChip = output<{ sec: Sec; key: string; chip: string }>();
+  /** Remove a section chip, field is the section key it lives under */
+  readonly removeChip = output<{ sec: Sec; key: string; chip: string; field: 'chips' | 'app' | 'via' }>();
+  /** ssh action switch (accept / check) */
+  readonly setAction = output<{ key: string; action: string }>();
+  /** ssh checkPeriod dialog */
+  readonly editPeriod = output<{ key: string }>();
 
-  /** Selectable protocol names when no protocol is configured (custom protocol numbers go through freeText input) */
   readonly protoOptions = PROTO_OPTIONS;
+  readonly sshActions = ['accept', 'check'];
 
   private readonly toast = inject(ToastService);
 
   protected readonly d = computed(() => this.node().data as RuleData);
 
-  /** overlay-select acceptance gate: proto number must be 0-255 or a protocol name; commit goes through ngModelChange to addProto */
+  /** overlay-select acceptance gate: protocol name, protocol number 0-255, or '*' */
   protected readonly protoGuard = (p: string): boolean => {
-    if (/^\d+$/.test(p) && +p > 255) {
-      this.toast.add('⚠️ proto number must be 0-255, or use a protocol name (e.g. tcp)');
+    if (isProtoValue(p)) return true;
+    this.toast.add('⚠️ proto must be 0-255 or a protocol name (e.g. tcp)');
+    return false;
+  };
+
+  /** Accept gate for route cidr: IPv4/IPv6 address or CIDR */
+  protected readonly cidrGuard = (cidr: string): boolean => {
+    if (!isIpOrCidr(cidr)) {
+      this.toast.add('⚠️ route cidr must be an IPv4/IPv6 address or CIDR (e.g. 10.0.0.0/24)');
       return false;
     }
     return true;
   };
+
+  protected readonly secLabel = (d: RuleData): string => {
+    switch (d.sec) {
+      case 'acl':
+        return `📜 Rule #${d.index + 1}`;
+      case 'ssh':
+        return `🔒 SSH #${Number(d.key) + 1}`;
+      case 'grant':
+        return `🎯 Grant #${Number(d.key) + 1}`;
+      case 'nodeattr':
+        return `⚡ Attrs #${Number(d.key) + 1}`;
+      default:
+        return d.key === 'exitNode' ? '✅ Exit node approval' : '✅ Route';
+    }
+  };
+
+  protected readonly chipPlaceholder = (sec: Sec): string =>
+    sec === 'ssh' ? '+ 👥 user' : sec === 'grant' ? '+ 🌐 ip / cap' : sec === 'aa' ? '+ 👤 approver' : '+ ⚡ cap';
+
+  /** Accept gate per section, using the shared value rules of the policy language */
+  protected readonly chipGuard = (chip: string): boolean => {
+    const sec = this.d().sec;
+    if (!chip) return false;
+    if (sec === 'ssh') {
+      const ok = isSshUserValue(chip);
+      if (!ok) this.toast.add('⚠️ ssh users must be user@ / tag: / group: / autogroup:nonroot');
+      return ok;
+    }
+    if (sec === 'aa') {
+      const ok = isApproverValue(chip);
+      if (!ok) this.toast.add('⚠️ approver must be user@ / group: / tag:');
+      return ok;
+    }
+    if (sec === 'grant') {
+      const ok = isCapName(chip) || chip.startsWith('tag:') || isValidIpPort(chip);
+      if (!ok)
+        this.toast.add(
+          '⚠️ grant chips: ip is protocol:port (e.g. tcp:80,443 / *), cap is tailscale.com/cap/x, via is tag:',
+        );
+      return ok;
+    }
+    const ok = CAP_OPTIONS.includes(chip) || isCapName(chip);
+    if (!ok) this.toast.add('⚠️ capability name: letters/digits/-/_ or domain/path');
+    return ok;
+  };
+
+  /** A chip value is an app capability when it looks like a cap name (grant: tailscale.com/... or slash form) */
+  protected readonly isAppChip = (chip: string): boolean =>
+    CAP_OPTIONS.includes(chip) || chip.includes('/');
 }

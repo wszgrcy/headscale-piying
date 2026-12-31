@@ -39,18 +39,24 @@ import { AclSourceService } from '../../service/acl-source.service';
 import { DialogService } from '../../service/dialog.service';
 import { ToastService } from '../../service/toast.service';
 import {
-  AclRule,
+  CAP_OPTIONS,
+  SEC_KEY,
+  checkPeriodField,
+  chipValues,
   createSourceListDefine,
   ensureDstPort,
-  GraphDevice,
-  GraphPolicy,
-  classifyAlias,
   ipCidrField,
-  isValidPortList,
-  resolveAlias,
+  isIpOrCidr,
   isPortCapableProto,
+  parseRuleId,
+  portListField,
+  ruleId,
+  sourceOptions,
   splitDst,
-} from './alias';
+  stripDstPorts,
+} from '../../acl';
+import type { AclRule, GraphDevice, GraphPolicy, PickerSources, Sec, SshRule } from '../../acl';
+import { classifyAlias, resolveAlias } from './alias';
 import {
   AliasData,
   CtxMenu,
@@ -60,7 +66,6 @@ import {
   groupAt,
   groupRules,
 } from './graph';
-import type { SourceOption } from '../source-picker/type';
 import { PurePipe } from '@cyia/ngx-common/pipe';
 
 /**
@@ -86,12 +91,13 @@ import { PurePipe } from '@cyia/ngx-common/pipe';
   providers: [
     { provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => AclGraphFCC), multi: true },
   ],
-  // Same height as the Editor tab (25rem); does not rely on when the union's h-100 utility class takes effect
+  // fill the tab-content column (the page flex chain gives the available height)
   styles: [
     `
       :host {
         display: block;
-        height: 25rem;
+        height: 100%;
+        min-height: 0;
       }
     `,
   ],
@@ -120,6 +126,10 @@ export class AclGraphFCC extends BaseControl {
    * array through an add change at the clicked point, position on the node itself; if the node
    * never materializes (unreferenced tag alias) the seed is dropped on the next rebuild. */
   readonly ctx = signal<CtxMenu | null>(null);
+
+  /** User cards placed on the canvas from the pane menu (tailnet references, not written to the policy).
+   * Session-only: they survive rebuilds, disappear on reload; a card connected into a rule drops out. */
+  readonly placed = signal<Record<string, XYPosition>>({});
   /** Context menu is mounted via CDK overlay on a virtual origin at the viewport origin, placed at the click point with offsetX/Y; push keeps it inside the viewport near edges */
   readonly ctxPositions: ConnectedPosition[] = [
     { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'top' },
@@ -151,6 +161,8 @@ export class AclGraphFCC extends BaseControl {
           taggedNode || !rawUser || rawUser === 'tagged-devices' ? null : rawUser.replace(/@$/, ''),
         tags,
         ips: n.ipAddresses ?? [],
+        routes: n.subnetRoutes ?? n.approvedRoutes ?? [],
+        online: n.online ?? true,
       };
     }),
   );
@@ -175,10 +187,16 @@ export class AclGraphFCC extends BaseControl {
     const graph =
       mode === 'device'
         ? buildDeviceGraph(this.policy(), this.devices(), this.focused(), knownPos)
-        : buildConfigGraph(this.policy(), this.devices(), knownPos);
+        : buildConfigGraph(this.policy(), this.devices(), knownPos, this.placed());
+    // An expanded card grows downward and would be covered by the card below (pointer events blocked);
+    // z-index on the node wrapper keeps the open list on top.
+    const exp = this.expanded();
+    const nodes = graph.nodes.map((n) =>
+      exp[n.id] ? { ...n, zIndex: 20 } : n,
+    );
     this.views.update((s) => ({
       ...s,
-      [mode]: { ...s[mode], nodes: graph.nodes, edges: graph.edges },
+      [mode]: { ...s[mode], nodes, edges: graph.edges },
     }));
   }
 
@@ -189,6 +207,14 @@ export class AclGraphFCC extends BaseControl {
     for (const r of acls) if (r.dst) r.dst = r.dst.map(ensureDstPort);
     const cur = structuredClone((this.value$() ?? {}) as GraphPolicy);
     cur.acls = acls;
+    this.valueAndTouchedChange(cur);
+  }
+
+
+  /** Write several sections at once (an edge delete can touch acl + ssh + tagOwners in one change) */
+  private writeSections(sections: Partial<GraphPolicy>): void {
+    const cur = structuredClone((this.value$() ?? {}) as GraphPolicy) as Record<string, any>;
+    for (const [k, v] of Object.entries(sections)) cur[k] = v;
     this.valueAndTouchedChange(cur);
   }
 
@@ -253,7 +279,7 @@ export class AclGraphFCC extends BaseControl {
     }));
   }
 
-  /** Edge remove changes carry the ACL semantics; everything else (select etc) just updates the view */
+  /** Edge removal carries the ACL / ssh / grant / nodeAttrs / autoApprovers / tagOwners / group semantics; everything else (select etc) just updates the view */
   onEdgesChange(changes: XYEdgeChange[]): void {
     const mode = this.mode();
     const removedIds = new Set(changes.flatMap((c) => (c.type === 'remove' ? [c.id] : [])));
@@ -264,57 +290,106 @@ export class AclGraphFCC extends BaseControl {
     }));
   }
 
+  removeEdges(deleted: XYEdge[]): void {
+    for (const e of deleted) {
+      // display lines (tagOwners / groups) carry no data and have no context menu, so they never reach here
+      if (e.data['display']) continue;
+      const dir = e.data['dir'] as string;
+      const alias = e.data['alias'] as string;
+      const sec = e.data['sec'] as Sec | undefined;
+      const key = String(e.data['key'] ?? '');
+      if (sec) this.removeAlias({ sec, key }, dir as 'src' | 'dst', alias);
+    }
+  }
   readonly isValidConnection = (c: XYConnection): boolean => {
     if (this.mode() === 'device') return false;
     if (!c.target) return false;
-    const fromRule = c.source.startsWith('rule:');
-    const toRule = c.target.startsWith('rule:');
+    const fromRule = !!parseRuleId(c.source);
+    const toRule = !!parseRuleId(c.target);
     if (fromRule && toRule) return false;
     if (!fromRule && !toRule) return c.source !== c.target;
+    // nodeAttrs targets and autoApprover approvers are src-side only; grants / ssh / acls connect both ways
+    const rule = (fromRule ? c.source : c.target) as string;
+    const aliasSide = fromRule ? c.target : c.source;
+    if (!aliasSide.startsWith('al:')) return false;
+    if (rule.startsWith('na:') && fromRule) return false;
+    if (rule.startsWith('aa:') && fromRule) return false;
     return true;
   };
 
   onConnect(c: XYConnection): void {
-    const acls = structuredClone(this.rules());
-    const srcIsRule = c.source.startsWith('rule:');
-    if (srcIsRule && c.target.startsWith('al:')) {
-      const alias = c.target.slice(3);
-      // Members share src/dst; edge add/remove must apply to every member of the group, otherwise the group splits apart
-      for (const i of groupAt(acls, Number(c.source.slice(5)))) {
-        const rule = acls[i]!;
-        // Do not re-add an existing entry for the same alias (may carry ports); new entries auto-get default port * (editable afterwards)
-        if (!rule.dst.some((d) => splitDst(d).alias === alias)) rule.dst.push(ensureDstPort(alias));
-      }
-    } else if (!srcIsRule && c.target.startsWith('rule:')) {
-      const alias = c.source.slice(3);
-      for (const i of groupAt(acls, Number(c.target.slice(5)))) {
-        const rule = acls[i]!;
-        if (!rule.src.includes(alias)) rule.src.push(alias);
-      }
-    } else if (!srcIsRule && c.target.startsWith('al:')) {
+    const srcRule = parseRuleId(c.source);
+    const dstRule = parseRuleId(c.target);
+    if (srcRule && c.target.startsWith('al:')) this.addAlias(srcRule, 'dst', c.target.slice(3));
+    else if (dstRule && c.source.startsWith('al:')) this.addAlias(dstRule, 'src', c.source.slice(3));
+    else if (!srcRule && c.target.startsWith('al:')) {
+      const acls = structuredClone(this.rules());
       acls.push({
         action: 'accept',
         src: [c.source.slice(3)],
         dst: [ensureDstPort(c.target.slice(3))],
       });
+      this.setAcls(acls);
     }
-    this.setAcls(acls);
   }
 
-  removeEdges(deleted: XYEdge[]): void {
-    const acls = structuredClone(this.rules());
-    for (const e of deleted) {
-      const dir = e.data['dir'] as string;
-      const alias = e.data['alias'] as string;
-      // Grab all group members before deleting, so the merge key changing mid-deletion cannot cause missed deletes
-      for (const i of groupAt(acls, e.data['rule'] as number)) {
-        const rule = acls[i]!;
-        const list = dir === 'src' ? rule.src : rule.dst;
-        const idx = list.indexOf(alias);
-        if (idx >= 0) list.splice(idx, 1);
-      }
+  /** Edge add/remove applies to every member of a merged acl group (otherwise the group splits apart) */
+  private addAlias(rule: { sec: Sec; key: string }, dir: 'src' | 'dst', alias: string): void {
+    const p = structuredClone(this.policy()) as Record<string, any>;
+    const secKey = SEC_KEY[rule.sec];
+    if (rule.sec === 'aa') {
+      const aa: Record<string, any> = p['autoApprovers'] ?? {};
+      const list: string[] =
+        rule.key === 'exitNode' ? (aa['exitNode'] ??= []) : ((aa['routes'] ??= {})[rule.key] ??= []);
+      if (!list.includes(alias)) list.push(alias);
+      p['autoApprovers'] = aa;
+      this.valueAndTouchedChange(p);
+      return;
     }
-    this.setAcls(acls.filter((r) => r.src.length || r.dst.length));
+    const arr = (p[secKey] ?? []) as Record<string, any>[];
+    const targets =
+      rule.sec === 'acl'
+        ? groupAt(arr as AclRule[], Number(rule.key)).map((i) => arr[i]!)
+        : [arr[Number(rule.key)]!];
+    for (const t of targets) {
+      const key = dir === 'src' && rule.sec === 'nodeattr' ? 'target' : dir;
+      const list = (t[key] ??= []) as string[];
+      // acl dst entries carry ports; new entries auto-get the default port * (editable afterwards)
+      const val = rule.sec === 'acl' && dir === 'dst' ? ensureDstPort(alias) : alias;
+      if (!list.some((d) => splitDst(d).alias === alias)) list.push(val);
+    }
+    this.writeSections({ [secKey]: arr } as Partial<GraphPolicy>);
+  }
+
+  private removeAlias(rule: { sec: Sec; key: string }, dir: 'src' | 'dst', alias: string): void {
+    const p = structuredClone(this.policy()) as Record<string, any>;
+    const secKey = SEC_KEY[rule.sec];
+    if (rule.sec === 'aa') {
+      const aa: Record<string, any> = p['autoApprovers'] ?? {};
+      if (rule.key === 'exitNode')
+        aa['exitNode'] = (aa['exitNode'] ?? []).filter((x: string) => x !== alias);
+      else {
+        const routes = (aa['routes'] ?? {}) as Record<string, string[]>;
+        const l = (routes[rule.key] ?? []).filter((x: string) => x !== alias);
+        if (l.length) routes[rule.key] = l;
+        else delete routes[rule.key];
+        aa['routes'] = routes;
+      }
+      p['autoApprovers'] = aa;
+      this.valueAndTouchedChange(p);
+      return;
+    }
+    const arr = (p[secKey] ?? []) as Record<string, any>[];
+    const targets =
+      rule.sec === 'acl'
+        ? groupAt(arr as AclRule[], Number(rule.key)).map((i) => arr[i]!)
+        : [arr[Number(rule.key)]!];
+    for (const t of targets) {
+      const key = dir === 'src' && rule.sec === 'nodeattr' ? 'target' : dir;
+      t[key] = ((t[key] ?? []) as string[]).filter((d) => splitDst(d).alias !== alias);
+    }
+    if (rule.sec === 'acl') p['acls'] = arr.filter((r) => r['src']?.length || r['dst']?.length);
+    this.writeSections(p as Partial<GraphPolicy>);
   }
 
   private ctxFlowPos(): XYPosition | null {
@@ -352,6 +427,8 @@ export class AclGraphFCC extends BaseControl {
 
   openEdgeCtx(ev: XYContextEvent): void {
     if (this.mode() === 'device') return;
+    // ownership / membership lines are pure display, nothing to do on them
+    if (ev.edge?.data['display']) return;
     this.ctx.set({ x: ev.x, y: ev.y, kind: 'edge', edge: ev.edge });
   }
 
@@ -365,7 +442,8 @@ export class AclGraphFCC extends BaseControl {
 
   // ---------------- Rule editing ----------------
 
-  private pickerSources() {
+  /** The same picker snapshot the form builds from: users / defined groups / device tags / hosts / ip+routes */
+  private pickerSources(): PickerSources {
     const policy = this.policy();
     return {
       users: this.aclSource.user$
@@ -378,9 +456,7 @@ export class AclGraphFCC extends BaseControl {
       hosts: Object.entries(policy.hosts ?? {}) as [string, string][],
       cidrs: [
         ...new Set(
-          this.devices()
-            .map((d) => d.ips[0])
-            .filter((x): x is string => !!x),
+          this.devices().flatMap((d) => [...d.ips, ...d.routes]).filter((x): x is string => !!x),
         ),
       ],
     };
@@ -389,12 +465,23 @@ export class AclGraphFCC extends BaseControl {
   /** Selectable protocol names when no protocol is configured (custom protocol numbers go through freeText input) */
   protected readonly edgeRuleIndex = (e?: XYEdge | null): number | null => {
     const i = e?.data?.['rule'];
-    return typeof i === 'number' ? i : null;
+    // -1 marks "not an acl rule" (ssh / grant / nodeAttr / autoApprover edges have no acl entry index)
+    return typeof i === 'number' && i >= 0 ? i : null;
   };
+
+  /** Rule node id -> section + key, for the copy / delete menu items on every section */
+  protected readonly secParts = (id: string): { sec: Sec; key: string } =>
+    parseRuleId(id) ?? { sec: 'acl', key: '0' };
 
   protected readonly edgeSide = (e?: XYEdge | null): string | null => {
     const d = e?.data?.['dir'];
     return typeof d === 'string' ? d : null;
+  };
+
+  /** Only acl dst edges carry ports (Grant ports live in ip, SSH/route/exit edges have none) */
+  protected readonly edgeSec = (e?: XYEdge | null): string | null => {
+    const s = e?.data?.['sec'];
+    return typeof s === 'string' ? s : null;
   };
 
   /** Received via ngModelChange (addable only when no protocol configured; swapping protocol = delete first, then add): protocol written to the group's leading entry;
@@ -411,12 +498,8 @@ export class AclGraphFCC extends BaseControl {
           if (ports && ports !== '*') stripped = true;
         }
       if (stripped) {
-        for (const m of members)
-          acls[m]!.dst = acls[m]!.dst.map((d) => {
-            const { alias } = splitDst(d);
-            // Backend hard rule: dst '*' and colon-carrying aliases (tag:/group:/autogroup:) must carry an explicit port
-            return alias === '*' || /^(tag:|group:|autogroup:)/.test(alias) ? `${alias}:*` : alias;
-          });
+        // backend hard rule: dst must keep an explicit port; ports stripped to * for non-port protocols
+        for (const m of members) acls[m]!.dst = stripDstPorts(acls[m]!.dst);
         this.toast.add(`⚠️ protocol ${p} doesn't support ports, rule ports normalized to *`);
       }
     }
@@ -536,15 +619,7 @@ export class AclGraphFCC extends BaseControl {
         title: `🔌 Set ports ${alias}`,
         value: { port: cur },
         schema: v.object({
-          port: v.optional(
-            v.pipe(
-              v.string(),
-              v.check(
-                isValidPortList,
-                'e.g. 80,443 / 8000-8099 (1-65535, ranges ascending); empty = * all ports',
-              ),
-            ),
-          ),
+          port: v.optional(portListField()),
         }),
         applyValue: async (val: any) => {
           const acls = structuredClone(this.rules());
@@ -563,6 +638,283 @@ export class AclGraphFCC extends BaseControl {
       .closed.subscribe((r) => r && this.toast.add('🔌 ports updated', { type: 'success' }));
   }
 
+  /** Chips beyond src/dst (ssh users, grant ip / app / via, nodeAttr attr) live on the rule card; src/dst stay graph edges */
+  private secField(sec: Sec): string {
+    return { acl: 'dst', ssh: 'users', grant: 'ip', nodeattr: 'attr', aa: 'exitNode' }[sec];
+  }
+
+  addChip(sec: Sec, key: string, chip: string, field?: 'app' | 'via' | 'ip'): void {
+    // autoApprovers is a record (cidr -> approvers), not an array: write by key
+    if (sec === 'aa') {
+      const p = structuredClone(this.policy()) as Record<string, any>;
+      const aa = (p['autoApprovers'] ??= {}) as Record<string, any>;
+      const list = key === 'exitNode' ? ((aa['exitNode'] ??= []) as string[]) : ((aa['routes'] ??= {})[key] ??= []) as string[];
+      if (!list.includes(chip)) list.push(chip);
+      p['autoApprovers'] = aa;
+      this.writeSections({ autoApprovers: aa } as Partial<GraphPolicy>);
+      return;
+    }
+    // Value shape decides the field: cap name -> grant app, tag: -> grant via, everything else -> the section's own chip list
+    if (sec === 'grant' && !field) field = CAP_OPTIONS.includes(chip) || chip.includes('/') ? 'app' : chip.startsWith('tag:') ? 'via' : 'ip';
+    const p = structuredClone(this.policy()) as Record<string, any>;
+    const secKey = SEC_KEY[sec];
+    const arr = (p[secKey] ?? []) as Record<string, any>[];
+    const item = arr[Number(key)];
+    if (!item) return;
+    if (field === 'app') item['app'] = { ...(item['app'] ?? {}), [chip]: [] };
+    else if (field === 'via') {
+      const via = (item['via'] ??= []) as string[];
+      if (!via.includes(chip)) via.push(chip);
+    } else {
+      const list = (item[this.secField(sec)] ??= []) as string[];
+      if (!list.includes(chip)) list.push(chip);
+    }
+    this.writeSections({ [secKey]: arr } as Partial<GraphPolicy>);
+  }
+
+  removeChip(sec: Sec, key: string, chip: string, field?: 'chips' | 'app' | 'via'): void {
+    const p = structuredClone(this.policy()) as Record<string, any>;
+    const secKey = SEC_KEY[sec];
+    // autoApprovers record: filter by key, empty routes entry deletes the cidr
+    if (sec === 'aa') {
+      const aa = (p['autoApprovers'] ?? {}) as Record<string, any>;
+      if (key === 'exitNode') aa['exitNode'] = (aa['exitNode'] ?? []).filter((x: string) => x !== chip);
+      else {
+        const routes = (aa['routes'] ?? {}) as Record<string, string[]>;
+        const l = (routes[key] ?? []).filter((x: string) => x !== chip);
+        if (l.length) routes[key] = l;
+        else delete routes[key];
+        aa['routes'] = routes;
+      }
+      p['autoApprovers'] = aa;
+      this.writeSections({ autoApprovers: aa } as Partial<GraphPolicy>);
+      return;
+    }
+    const arr = (p[secKey] ?? []) as Record<string, any>[];
+    const item = arr[Number(key)];
+    if (!item) return;
+    if (field === 'app') delete item['app']![chip];
+    else if (field === 'via')
+      item['via'] = (item['via'] ?? []).filter((x: string) => x !== chip);
+    else item[this.secField(sec)] = (item[this.secField(sec)] ?? []).filter((x: string) => x !== chip);
+    this.writeSections({ [secKey]: arr } as Partial<GraphPolicy>);
+  }
+
+  /** New entry for a section, appended to the array; the placeholder node seed follows the pane click point */
+  addSectionRule(sec: Sec): void {
+    const p = this.ctxFlowPos();
+    const cur = structuredClone(this.policy()) as Record<string, any>;
+    const secKey = SEC_KEY[sec];
+    const arr = (cur[secKey] ??= []) as Record<string, any>[];
+    const key = String(arr.length);
+    if (sec === 'ssh') arr.push({ action: 'accept', src: [], dst: [], users: [] } satisfies SshRule);
+    if (sec === 'grant') arr.push({ src: [], dst: [], ip: ['*'] });
+    if (sec === 'nodeattr') arr.push({ target: [], attr: [] });
+    if (p)
+      this.onNodesChange([
+        { id: ruleId(sec, key), type: 'add', item: { id: ruleId(sec, key), type: 'placeholder', position: p, data: {} } },
+      ]);
+    this.writeSections({ [secKey]: arr } as Partial<GraphPolicy>);
+    this.closeCtx();
+  }
+
+  copySec(sec: Sec, key: string): void {
+    this.closeCtx();
+    const cur = structuredClone(this.policy()) as Record<string, any>;
+    const secKey = SEC_KEY[sec];
+    const arr = (cur[secKey] ?? []) as Record<string, any>[];
+    const item = arr[Number(key)];
+    if (!item) return;
+    arr.splice(Number(key) + 1, 0, structuredClone(item));
+    this.writeSections({ [secKey]: arr } as Partial<GraphPolicy>);
+    this.toast.add(`📋 ${sec} entry copied`);
+  }
+
+  deleteSec(sec: Sec, key: string): void {
+    this.closeCtx();
+    const cur = structuredClone(this.policy()) as Record<string, any>;
+    const secKey = SEC_KEY[sec];
+    if (sec === 'aa') {
+      const aa: Record<string, any> = cur['autoApprovers'] ?? {};
+      if (key === 'exitNode') delete aa['exitNode'];
+      else delete (aa['routes'] ?? {})[key];
+      cur['autoApprovers'] = aa;
+      this.valueAndTouchedChange(cur);
+      return;
+    }
+    const arr = (cur[secKey] ?? []) as Record<string, any>[];
+    arr.splice(Number(key), 1);
+    this.writeSections({ [secKey]: arr } as Partial<GraphPolicy>);
+  }
+
+  /** ssh action toggle (accept / check), and checkPeriod for check rules */
+  setSshAction(key: string, action: string): void {
+    const cur = structuredClone(this.policy()) as Record<string, any>;
+    const ssh = (cur['ssh'] ?? []) as Record<string, any>[];
+    ssh[Number(key)]!['action'] = action;
+    this.writeSections({ ssh } as Partial<GraphPolicy>);
+  }
+
+  editSshPeriod(key: string): void {
+    this.closeCtx();
+    const ssh = (this.policy().ssh ?? []) as SshRule[];
+    const cur = ssh[Number(key)]?.checkPeriod ?? '';
+    this.dialog
+      .openDialog({
+        title: '⏱ checkPeriod (ssh rule)',
+        value: { period: cur },
+        schema: v.object({
+          period: v.optional(checkPeriodField()),
+        }),
+        applyValue: async (val: any) => {
+          const p = structuredClone(this.policy()) as Record<string, any>;
+          const ssh = (p['ssh'] ?? []) as Record<string, any>[];
+          const item = ssh[Number(key)];
+          if (!item) return false;
+          const x = String(val['period'] ?? '').trim();
+          if (x) item['checkPeriod'] = x;
+          else delete item['checkPeriod'];
+          this.writeSections({ ssh } as Partial<GraphPolicy>);
+          return true;
+        },
+      })
+      .closed.subscribe((r) => r && this.toast.add('⏱ checkPeriod updated', { type: 'success' }));
+  }
+
+  /** Options the chip picker offers per section, from the shared picker definition of each position */
+  readonly chipOptions = computed<Record<Sec, string[]>>(() => {
+    const s = this.pickerSources();
+    return {
+      acl: [],
+      ssh: chipValues('ssh-users', s),
+      grant: [...chipValues('grant-ip', s), ...chipValues('grant-app', s), ...chipValues('grant-via', s)],
+      nodeattr: chipValues('grant-app', s),
+      aa: chipValues('approver', s),
+    };
+  });
+
+  /** Cidr suggestions for the route-approval cidr editor: existing route keys + device cidrs */
+  readonly cidrOptions = computed<string[]>(() => {
+    const routes = (this.policy()['autoApprovers']?.routes ?? {}) as Record<string, string[]>;
+    return [...new Set([...Object.keys(routes), ...this.pickerSources().cidrs])];
+  });
+
+  /** Alias card add suggestions: group members are users, tag owners add groups/tags */
+  readonly aliasChipOptions = computed<Record<'group' | 'tag', string[]>>(() => {
+    const s = this.pickerSources();
+    return { group: chipValues('group-member', s), tag: chipValues('tagowner', s) };
+  });
+
+  /** Host card ip suggestions: existing host ips + device cidrs */
+  readonly aliasIpOptions = computed<string[]>(() => {
+    const hosts = Object.values(this.policy().hosts ?? {});
+    return [...new Set([...hosts, ...this.pickerSources().cidrs])];
+  });
+
+  /** Add a group member / tag owner on the card: write groups[alias] / tagOwners[alias] */
+  addAliasChip(alias: string, chip: string): void {
+    const section = alias.startsWith('group:') ? 'groups' : 'tagOwners';
+    const cur = (this.policy() as Record<string, any>)[section] ?? {};
+    const list = (cur[alias] ?? []) as string[];
+    if (!list.includes(chip)) this.setPolicySection(section, alias, [...list, chip]);
+  }
+
+  /** Remove a group member / tag owner; an emptied entry deletes the key */
+  removeAliasChip(alias: string, chip: string): void {
+    const section = alias.startsWith('group:') ? 'groups' : 'tagOwners';
+    const p = structuredClone((this.value$() ?? {}) as GraphPolicy) as Record<string, any>;
+    const rec = (p[section] ?? {}) as Record<string, string[]>;
+    const list = (rec[alias] ?? []).filter((x: string) => x !== chip);
+    if (list.length) rec[alias] = list;
+    else delete rec[alias];
+    this.valueAndTouchedChange(p);
+  }
+
+  /** Change a host alias ip on the card */
+  setAliasIp(alias: string, ip: string): void {
+    const next = String(ip ?? '').trim();
+    if (!next) return;
+    if (!isIpOrCidr(next)) {
+      this.toast.add('⚠️ host ip must be an IPv4/IPv6 address or CIDR');
+      return;
+    }
+    this.setPolicySection('hosts', alias, next);
+    this.toast.add(`🌐 host ${alias} → ${next}`);
+  }
+
+  /** Rename a route approval cidr: move the approver list to the new key (merged with an existing entry), delete the old key */
+  editRouteCidr(oldCidr: string, cidr: string): void {
+    const next = String(cidr ?? '').trim();
+    if (!next || next === oldCidr) return;
+    if (!isIpOrCidr(next)) {
+      this.toast.add('⚠️ route cidr must be an IPv4/IPv6 address or CIDR');
+      return;
+    }
+    const p = structuredClone(this.policy()) as Record<string, any>;
+    const aa = (p['autoApprovers'] ?? {}) as Record<string, any>;
+    const routes = (aa['routes'] ?? {}) as Record<string, string[]>;
+    const moved = routes[oldCidr] ?? [];
+    routes[next] = [...new Set([...(routes[next] ?? []), ...moved])];
+    delete routes[oldCidr];
+    aa['routes'] = routes;
+    p['autoApprovers'] = aa;
+    this.writeSections({ autoApprovers: aa } as Partial<GraphPolicy>);
+    this.toast.add(`🧭 route cidr ${oldCidr} → ${next}`);
+  }
+
+  /** Route approval (autoApprovers.routes) creation: cidr + approver aliases */
+  createRouteApproval(): void {
+    const p = this.ctxFlowPos();
+    this.closeCtx();
+    this.dialog
+      .openDialog({
+        title: '✅ Route auto-approval (autoApprovers.routes)',
+        value: { cidr: '10.0.0.0/24', approvers: [] },
+        schema: v.object({
+          cidr: v.pipe(ipCidrField(), v.title('route cidr')),
+          approvers: this.membersField('tagowner'),
+        }),
+        applyValue: async (val: any) => {
+          const cur = structuredClone(this.policy()) as Record<string, any>;
+          const aa: Record<string, any> = cur['autoApprovers'] ?? {};
+          aa['routes'] = { ...(aa['routes'] ?? {}), [val['cidr']]: val['approvers'] ?? [] };
+          cur['autoApprovers'] = aa;
+          if (p)
+            this.onNodesChange([
+              { id: `aa:${val['cidr']}`, type: 'add', item: { id: `aa:${val['cidr']}`, type: 'placeholder', position: p, data: {} } },
+            ]);
+          this.valueAndTouchedChange(cur);
+          return true;
+        },
+      })
+      .closed.subscribe((r) => r && this.toast.add('✅ route approval set', { type: 'success' }));
+  }
+
+  /** Exit node approval (autoApprovers.exitNode) */
+  createExitApproval(): void {
+    const p = this.ctxFlowPos();
+    this.closeCtx();
+    this.dialog
+      .openDialog({
+        title: '✅ Exit node auto-approval (autoApprovers.exitNode)',
+        value: { approvers: this.policy().autoApprovers?.exitNode ?? [] },
+        schema: v.object({ approvers: this.membersField('tagowner') }),
+        applyValue: async (val: any) => {
+          const cur = structuredClone(this.policy()) as Record<string, any>;
+          const aa: Record<string, any> = cur['autoApprovers'] ?? {};
+          aa['exitNode'] = val['approvers'] ?? [];
+          cur['autoApprovers'] = aa;
+          if (p)
+            this.onNodesChange([
+              { id: 'aa:exitNode', type: 'add', item: { id: 'aa:exitNode', type: 'placeholder', position: p, data: {} } },
+            ]);
+          this.valueAndTouchedChange(cur);
+          return true;
+        },
+      })
+      .closed.subscribe((r) => r && this.toast.add('✅ exit node approval set', { type: 'success' }));
+  }
+
   // ---------------- New group / host / tagOwners ----------------
 
   private setPolicySection(section: string, key: string, value: unknown): void {
@@ -571,35 +923,14 @@ export class AclGraphFCC extends BaseControl {
     this.valueAndTouchedChange(cur);
   }
 
-  /** Selectable categories for membersPicker: group members allow only user@; tagOwners owners allow user@/group:/tag: */
-  private membersPicker(opts: { group?: boolean; tag?: boolean } = {}): SourceOption[] {
-    const src = this.pickerSources();
-    const out: SourceOption[] = [
-      {
-        label: 'User',
-        children: src.users.map((u) => ({ label: `${u}@`, value: `${u}@` })),
-      },
-    ];
-    if (opts.group) {
-      out.push({
-        label: 'Group',
-        children: src.groups.map((g) => ({ label: g, value: g })),
-      });
-    }
-    if (opts.tag) {
-      out.push({
-        label: 'Tag',
-        children: src.tags.map((t) => ({ label: t, value: t })),
-      });
-    }
-    return out;
-  }
-
-  private membersField(opts: { group?: boolean; tag?: boolean } = {}) {
+  /** Group members / tag owners / approvers: the shared picker definition of each position */
+  private membersField(ctx: 'group-member' | 'tagowner') {
     return v.pipe(
       v.array(v.pipe(v.string(), setComponent('editable-badge'))),
       setComponent('column-group'),
-      actions.inputs.patch({ addDefine: createSourceListDefine(this.membersPicker(opts)) }),
+      actions.inputs.patch({
+        addDefine: createSourceListDefine(sourceOptions(ctx, this.pickerSources())),
+      }),
       actions.wrappers.set(['label-wrapper']),
       actions.props.patch({ labelPosition: 'left' }),
       v.title('👥 Members'),
@@ -611,6 +942,53 @@ export class AclGraphFCC extends BaseControl {
     while (exists(`${prefix}${i}`)) i++;
     return `${prefix}${i}`;
   }
+
+  /** Graph-only entry: users are tailnet identities (created on the user page), so the graph cannot
+   * "create" a user. What the graph does is place the user's card on the canvas; the user drags it
+   * onto a rule to build the connection. Placed cards are session-only (a card that never gets
+   * connected is dropped on the next load, exactly like the placeholder seeds). */
+  createUserRef(): void {
+    const p = this.ctxFlowPos();
+    this.closeCtx();
+    const users = this.pickerSources().users;
+    if (!users.length) {
+      this.toast.add('No tailnet users available (create them on the user page first)', { type: 'error' });
+      return;
+    }
+    const opts = users.map((u) => `${u}@`);
+    this.dialog
+      .openDialog({
+        title: '➕ Place user card (reference a tailnet user)',
+        value: { user: opts[0] },
+        schema: v.object({
+          // plain picklists need the select component + options input (node.ts pattern), otherwise
+          // the dialog renders an empty select ("------")
+          user: v.pipe(
+            v.picklist(opts),
+            setComponent('select'),
+            actions.inputs.patch({ options: opts }),
+            v.title('user'),
+          ),
+        }),
+        applyValue: async (val: any) => {
+          const alias = val['user'] as string;
+          const pos = p ?? { x: 40, y: 20 };
+          this.placed.update((s) => ({ ...s, [`al:${alias}`]: pos }));
+          return true;
+        },
+      });
+  }
+
+  /** Card right-click: drop the placed card (the user is a tailnet identity; nothing is written back) */
+  removePlaced(alias: string): void {
+    this.placed.update((s) => {
+      const { [`al:${alias}`]: _drop, ...rest } = s;
+      return rest;
+    });
+    this.closeCtx();
+  }
+
+  protected readonly isPlaced = (alias: string | undefined): boolean => !!alias && !!this.placed()[`al:${alias}`];
 
   createGroup(): void {
     const p = this.ctxFlowPos();
@@ -627,7 +1005,7 @@ export class AclGraphFCC extends BaseControl {
             v.check((x: string) => !(`group:${x}` in groups), 'this group already exists'),
             v.title('name (group:)'),
           ),
-          members: this.membersField(),
+          members: this.membersField('group-member'),
         }),
         applyValue: async (val: any) => {
           if (p)
@@ -687,7 +1065,7 @@ export class AclGraphFCC extends BaseControl {
             v.check((x: string) => /^tag:[\w-]+$/.test(x), 'format: tag:xxx'),
             v.title('tag'),
           ),
-          owners: this.membersField({ group: true, tag: true }),
+          owners: this.membersField('tagowner'),
         }),
         applyValue: async (val: any) => {
           // tag 别名未引用时不渲染；占位种子在下次重建被丢弃（官方语义：节点不存在则位置不存在）

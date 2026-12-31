@@ -574,7 +574,8 @@ export class XyFlow {
   });
 
   protected handlesOf(n: XYNode): XYHandleDef[] {
-    if (this.readonlyMode()) return [];
+    // handles must stay in the DOM even in read-only mode: getEdgePosition needs
+    // handleBounds (measured from .source/.target elements) to draw edges
     const declared = (n as { handles?: XYHandleDef[] }).handles;
     return declared?.length ? declared : DEFAULT_HANDLES;
   }

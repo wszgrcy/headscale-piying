@@ -3,44 +3,156 @@
   (dblclick)="$event.stopPropagation()"
 >
   <div class="flex items-center justify-between">
-    <span class="text-xs font-bold">📜 Rule #{{ d().index + 1 }}</span>
-    <span class="badge badge-primary badge-sm">{{ d().action }}</span>
+    <span class="text-xs font-bold">{{ secLabel(d()) }}</span>
+    @if (d().sec === 'acl' || d().sec === 'ssh' || d().sec === 'aa') {
+      <span class="badge badge-primary badge-sm" data-rule-action>{{ d().action }}</span>
+    }
   </div>
 
-  <div
-    class="mt-1 flex flex-wrap items-center gap-1"
-    (pointerdown)="$event.stopPropagation()"
-    (click)="$event.stopPropagation()"
-    (dblclick)="$event.stopPropagation()"
-  >
-    @for (p of d().protos; track p) {
-      <span class="badge badge-sm badge-outline gap-1 font-mono" [attr.data-proto]="p">
-        {{ p }}
-        <button
-          type="button"
-          class="opacity-50 hover:opacity-100"
-          (click)="removeProto.emit({ index: d().index, proto: p })"
-        >
-          ❌
-        </button>
-      </span>
-    }
-    @if (!d().protos.length) {
-      <span class="badge badge-sm border-dashed font-mono opacity-50" data-proto="any">any</span>
+  @if (d().sec === 'ssh') {
+    <div
+      class="mt-1 flex items-center gap-1"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="$event.stopPropagation()"
+      (dblclick)="$event.stopPropagation()"
+    >
       <overlay-select
-        class="h-5 w-16 shrink-0"
-        [options]="protoOptions"
-        [accept]="protoGuard"
+        class="h-5 w-24 shrink-0"
+        [options]="sshActions"
         [ngModel]="null"
-        (ngModelChange)="addProto.emit({ index: d().index, proto: $event })"
+        (ngModelChange)="setAction.emit({ key: d().key, action: $event })"
         [clearOnCommit]="true"
-        placeholder="+ 📡 proto"
+        placeholder="+ action"
       />
+      <button
+        type="button"
+        class="btn btn-ghost btn-xs h-5"
+        data-ssh-period
+        title="checkPeriod"
+        (click)="editPeriod.emit({ key: d().key })"
+      >
+        ⏱
+      </button>
+    </div>
+  }
+
+  <!-- acl: protocol chips -->
+  @if (d().sec === 'acl') {
+    <div
+      class="mt-1 flex flex-wrap items-center gap-1"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="$event.stopPropagation()"
+      (dblclick)="$event.stopPropagation()"
+    >
+      @for (p of d().protos; track p + ':' + $index) {
+        <span class="badge badge-sm badge-outline gap-1 font-mono" [attr.data-proto]="p">
+          {{ p }}
+          <button
+            type="button"
+            class="opacity-50 hover:opacity-100"
+            (click)="removeProto.emit({ index: d().index, proto: p })"
+          >
+            ❌
+          </button>
+        </span>
+      }
+      @if (!d().protos.length) {
+        <span class="badge badge-sm border-dashed font-mono opacity-50" data-proto="any">any</span>
+        <overlay-select
+          class="h-5 w-16 shrink-0"
+          [options]="protoOptions"
+          [accept]="protoGuard"
+          [ngModel]="null"
+          (ngModelChange)="addProto.emit({ index: d().index, proto: $event })"
+          [clearOnCommit]="true"
+          placeholder="+ 📡 proto"
+        />
+      }
+    </div>
+    @if (d().portWarn) {
+      <div class="mt-0.5 text-[10px] font-semibold text-error">⛔ protocol & port conflict</div>
+    } @else if (!d().portCapable) {
+      <div class="mt-0.5 text-[10px] opacity-50">protocol doesn't support ports</div>
     }
-  </div>
-  @if (d().portWarn) {
-    <div class="mt-0.5 text-[10px] font-semibold text-error">⛔ protocol & port conflict</div>
-  } @else if (!d().portCapable) {
-    <div class="mt-0.5 text-[10px] opacity-50">protocol doesn't support ports</div>
+  }
+
+  <!-- ssh users / grant ip+app+via / nodeAttr attr: chips live on the card, src/dst stay edges -->
+  @if (d().sec === 'ssh' || d().sec === 'grant' || d().sec === 'nodeattr' || d().sec === 'aa') {
+    @if (d().sec === 'aa' && d().key !== 'exitNode') {
+      <div
+        class="mt-1 flex items-center gap-1"
+        (pointerdown)="$event.stopPropagation()"
+        (click)="$event.stopPropagation()"
+        (dblclick)="$event.stopPropagation()"
+      >
+        <overlay-select
+          class="h-5 w-32 shrink-0"
+          [options]="cidrOptions()"
+          [accept]="cidrGuard"
+          [ngModel]="d().key"
+          (ngModelChange)="editCidr.emit({ key: d().key, cidr: $event })"
+          [clearOnCommit]="true"
+          placeholder="🧭 cidr"
+        />
+      </div>
+    }
+    <div
+      class="mt-1 flex flex-wrap items-center gap-1"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="$event.stopPropagation()"
+      (dblclick)="$event.stopPropagation()"
+    >
+      @for (c of d().chips; track c + ':' + $index) {
+        <span class="badge badge-sm badge-outline gap-1 font-mono" [attr.data-chip]="c">
+          {{ c }}
+          <button
+            type="button"
+            class="opacity-50 hover:opacity-100"
+            (click)="removeChip.emit({ sec: d().sec, key: d().key, chip: c, field: 'chips' })"
+          >
+            ❌
+          </button>
+        </span>
+      }
+      @for (a of d().app; track a + ':' + $index) {
+        <span class="badge badge-sm badge-secondary gap-1 font-mono" [attr.data-app]="a">
+          {{ a }}
+          <button
+            type="button"
+            class="opacity-50 hover:opacity-100"
+            (click)="removeChip.emit({ sec: d().sec, key: d().key, chip: a, field: 'app' })"
+          >
+            ❌
+          </button>
+        </span>
+      }
+      @for (v of d().via; track v + ':' + $index) {
+        <span class="badge badge-sm badge-accent gap-1 font-mono" [attr.data-via]="v">
+          {{ v }}
+          <button
+            type="button"
+            class="opacity-50 hover:opacity-100"
+            (click)="removeChip.emit({ sec: d().sec, key: d().key, chip: v, field: 'via' })"
+          >
+            ❌
+          </button>
+        </span>
+      }
+      @if (!d().chips.length && !d().app.length && !d().via.length) {
+        <span class="badge badge-sm border-dashed font-mono opacity-50">none</span>
+      }
+      <overlay-select
+        class="h-5 w-24 shrink-0"
+        [options]="chipOptions()[d().sec] ?? []"
+        [accept]="chipGuard"
+        [ngModel]="null"
+        (ngModelChange)="addChip.emit({ sec: d().sec, key: d().key, chip: $event })"
+        [clearOnCommit]="true"
+        [placeholder]="chipPlaceholder(d().sec)"
+      />
+    </div>
+    @if (d().sec === 'grant' && !d().chips.length && !d().app.length) {
+      <div class="mt-0.5 text-[10px] font-semibold text-error">⛔ grant needs ip or app</div>
+    }
   }
 </div>

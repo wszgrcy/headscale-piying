@@ -1,16 +1,65 @@
 <div
-  class="w-44 rounded-lg border bg-base-100 px-3 py-2 shadow"
+  class="w-52 rounded-lg border bg-base-100 px-3 py-2 shadow"
   (dblclick)="$event.stopPropagation()"
   [class]="cardClass()"
 >
-  <div class="flex items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2">
     <span class="badge badge-xs badge-neutral">{{ kindLabel() }}</span>
-    <span class="truncate text-sm font-medium">{{ d().alias }}</span>
+    <span class="min-w-0 flex-1 truncate text-sm font-medium" [title]="d().alias">{{ disp() }}</span>
     @if (d().unused) {
-      <span class="badge badge-ghost badge-xs">💤 unreferenced</span>
+      <span class="badge badge-ghost badge-xs">💤</span>
     }
+
   </div>
   <div class="mt-0.5 text-xs opacity-50">{{ ipHint() }}</div>
+  @if (d().aliasKind === 'group' || d().aliasKind === 'tag') {
+    <div
+      class="mt-1 flex flex-wrap items-center gap-1"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="$event.stopPropagation()"
+      (dblclick)="$event.stopPropagation()"
+    >
+      @for (c of d().chips; track c + ':' + $index) {
+        <span class="badge badge-sm badge-outline gap-1 font-mono" [attr.data-chip]="c">
+          {{ c }}
+          <button
+            type="button"
+            class="opacity-50 hover:opacity-100"
+            (click)="removeChip.emit({ alias: d().alias, chip: c })"
+          >
+            ❌
+          </button>
+        </span>
+      }
+      <overlay-select
+        class="h-5 w-28 shrink-0"
+        [options]="chipOpts()"
+        [accept]="chipGuard"
+        [ngModel]="null"
+        (ngModelChange)="addChip.emit({ alias: d().alias, chip: $event })"
+        [clearOnCommit]="true"
+        [placeholder]="d().aliasKind === 'group' ? '+ 👥 member' : '+ 👤 owner'"
+      />
+    </div>
+  }
+  @if (d().aliasKind === 'host') {
+    <div
+      class="mt-1 flex items-center gap-1"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="$event.stopPropagation()"
+      (dblclick)="$event.stopPropagation()"
+    >
+      <overlay-select
+        class="h-5 w-32 shrink-0"
+        [options]="ipOptions()"
+        [accept]="ipGuard"
+        [ngModel]="d().ip"
+        (ngModelChange)="editIp.emit({ alias: d().alias, ip: $event })"
+        [clearOnCommit]="true"
+        placeholder="🌐 ip"
+      />
+    </div>
+  }
   @if (d().devices.length) {
     <div
       class="mt-1 cursor-pointer text-xs opacity-60 hover:opacity-100"
@@ -25,7 +74,7 @@
         (wheel)="$event.stopPropagation()"
         [title]="deviceTitle()"
       >
-        @for (dev of d().devices; track dev) {
+        @for (dev of d().devices; track dev + ':' + $index) {
           <li class="truncate font-mono">{{ dev }}</li>
         }
       </ul>

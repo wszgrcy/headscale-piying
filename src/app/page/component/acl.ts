@@ -11,7 +11,7 @@ import { actions } from '@piying/view-angular';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../service/api.service';
 import { ACLSchema } from '../../define/acl';
-import { AclRule, ensureDstPort } from '../../component/acl-graph/alias';
+import { findLegacyKeys, normalizeForBackend, transformFromBackend } from '../../acl';
 import { ToastService } from '../../service/toast.service';
 function getErrorMessage(e: unknown): string {
   if (e instanceof HttpErrorResponse) {
@@ -21,47 +21,10 @@ function getErrorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** legacy top-level keys from the v1 policy engine; the v2 engine in v0.29 rejects them outright, so warn with a readable hint up front */
-const LEGACY_POLICY_KEYS = [
-  'routes',
-  'exitNode',
-  'src_ports',
-  'derpMap',
-  'derp',
-  'dns',
-  'paths',
-  'roles',
-  'oidcIssuers',
-];
-
 function getPolicyString(field: _PiResolvedCommonViewFieldConfig): string {
   const editorField = field.get(['@aclContent'])!;
   const content = editorField.form.control!.value;
   return JSON.stringify(normalizeForBackend(content));
-}
-
-/**
- * final transform before submit/check:
- * - dst defaults to ":*" (backend hard rule: every dst must carry a port);
- * -  half-finished rules with empty src or dst (orphan nodes on the graph) would be rejected / are meaningless, silently skipped on submit.
- */
-function normalizeForBackend(policy: Record<string, unknown>): Record<string, unknown> {
-  const out = structuredClone(policy ?? {});
-  if (Array.isArray(out['acls'])) {
-    out['acls'] = (out['acls'] as AclRule[])
-      .filter((r) => (r.src?.length ?? 0) > 0 && (r.dst?.length ?? 0) > 0)
-      .map((r) => ({ ...r, dst: r.dst.map(ensureDstPort) }));
-  }
-  return out;
-}
-
-function findLegacyKeys(policy: string): string[] {
-  try {
-    const obj = JSON.parse(policy) as Record<string, unknown>;
-    return LEGACY_POLICY_KEYS.filter((key) => key in obj);
-  } catch {
-    return [];
-  }
 }
 
 async function requestACL(field: _PiResolvedCommonViewFieldConfig) {
@@ -69,8 +32,10 @@ async function requestACL(field: _PiResolvedCommonViewFieldConfig) {
 
   const value = await firstValueFrom(api.GetPolicy());
 
+  const obj = transformFromBackend(JSON.parse(value.policy ?? '{}') as Record<string, unknown>);
+
   const editorField = field.get(['@aclContent'])!;
-  editorField.form.control!.updateValue(JSON.parse(value.policy ?? '{}'));
+  editorField.form.control!.updateValue(obj);
 }
 export const ACLPageDefine = v.pipe(
   v.object({
@@ -80,7 +45,7 @@ export const ACLPageDefine = v.pipe(
           v.any(),
           setComponent('acl-graph'),
           setAlias('graph'),
-          actions.class.component('h-100'),
+          actions.class.component('h-full min-h-0'),
           v.title('Graph'),
         ),
         v.pipe(
@@ -117,6 +82,8 @@ export const ACLPageDefine = v.pipe(
       }),
       setAlias('aclContent'),
       setComponent('tabs'),
+      // fill the page column height; daisyUI tabs row stays at top, tab-content stretches below at full width
+      actions.class.component('flex-1 min-h-0'),
     ),
 
     bottom: v.pipe(
@@ -203,5 +170,5 @@ export const ACLPageDefine = v.pipe(
     ),
   }),
   actions.wrappers.set(['div']),
-  actions.class.top('p-2 sm:p-4'),
+  actions.class.top('p-2 sm:p-4 flex flex-col min-h-0 h-full'),
 );
