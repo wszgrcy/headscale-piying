@@ -88,6 +88,15 @@ jobs:
           echo "E2E_API_KEY=$(cat apikey.txt)" >> "$GITHUB_ENV"
           ./headscale -c config.yaml users create alice
 
+      - name: Install tailscale client (for seeding real tailnet devices)
+        run: curl -fsSL https://tailscale.com/install.sh | sh
+
+      - name: Seed tailnet devices
+        env:
+          HS_BIN: hs-test/headscale
+          HS_CONFIG: hs-test/config.yaml
+        run: bash e2e/seed-tailnet.sh
+
       - name: Install dependencies
         run: npm ci
 

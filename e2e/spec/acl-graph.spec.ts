@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
+  api,
   checkBtn,
   columnBox,
   expectVisible,
@@ -240,12 +241,28 @@ test.describe('ACL Graph tab', () => {
           }).length,
         };
       });
+    // Devices view renders the tailnet. e2e/seed-tailnet.sh registers real tailscale
+    // clients, so the seeded count is known and the canvas must render every device
+    // (2 devices < 3, so no clique merging: one graph node per tailnet device).
+    const ctx = await api();
+    const nodeRes = await ctx.get('/api/v1/node');
+    const tailnet = ((await nodeRes.json()) as { nodes?: unknown[] }).nodes ?? [];
+    await ctx.dispose();
+    expect(tailnet.length, 'tailnet must be seeded (see e2e/seed-tailnet.sh)').toBeGreaterThanOrEqual(2);
+    const cases: { label: string; min: number; exact?: number }[] = [
+      { label: '📱 Devices', min: 2, exact: tailnet.length },
+      { label: '🌐 Config', min: 1 },
+      { label: '📱 Devices', min: 2, exact: tailnet.length },
+    ];
     await page.waitForTimeout(600); // initial fit animation
-    for (const label of ['📱 Devices', '🌐 Config', '📱 Devices']) {
+    for (const { label, min, exact } of cases) {
       await tabButton(page, label).click();
       await page.waitForTimeout(800); // rebuild + fit (200ms animation) must settle
       const s = await inPane();
-      expect(s.total, label).toBeGreaterThan(0);
+      expect(s.total, `${label}: ${s.total} nodes, tailnet has ${tailnet.length}`).toBeGreaterThanOrEqual(min);
+      if (exact !== undefined) {
+        expect(s.total, `${label} must render every seeded device`).toBe(exact);
+      }
       expect(s.visible, `${label}: ${s.visible}/${s.total} nodes visible`).toBe(s.total);
     }
   });
