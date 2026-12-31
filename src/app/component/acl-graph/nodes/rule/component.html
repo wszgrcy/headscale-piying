@@ -45,19 +45,20 @@
       (dblclick)="$event.stopPropagation()"
     >
       @for (p of d().protos; track p + ':' + $index) {
-        <span class="badge badge-sm badge-outline gap-1 font-mono" [attr.data-proto]="p">
+        <span class="badge badge-sm badge-info gap-1.5 font-mono" [attr.data-proto]="p">
           {{ p }}
           <button
             type="button"
-            class="opacity-50 hover:opacity-100"
+            class="opacity-60 hover:opacity-100 hover:text-error"
+            title="remove"
             (click)="removeProto.emit({ index: d().index, proto: p })"
           >
-            ❌
+            ✕
           </button>
         </span>
       }
       @if (!d().protos.length) {
-        <span class="badge badge-sm border-dashed font-mono opacity-50" data-proto="any">any</span>
+        <span class="badge badge-sm badge-ghost font-mono" data-proto="any">📡 any</span>
         <overlay-select
           class="h-5 w-16 shrink-0"
           [options]="protoOptions"
