@@ -7,43 +7,66 @@
 # path needs a live auth-cache session produced by a connecting client), so we
 # run real tailscale clients against the headscale control server.
 #
-# Keep E2E_DEVICES < 3: the seed policy is * -> *:*, and headscale-piying
-# collapses >=3 fully-connected devices into one clique node, which would make
-# the device node count in the test depend on merge rules instead of the seed.
+# The seeded tailnet is part of the test fixture, not incidental data. Specs assert exact device names
+# (dev:laptop-alice / dev:bob-laptop), the tag:web expansion (web1/web2), and headscale evaluates
+# policy `tests` against the live tailnet: a user alias that resolves to no device makes
+# POST /api/v1/policy/check answer 400 ("destination resolved to no IP addresses"). So the hostnames,
+# owners and tags below are the contract the tests are written against, and the script asserts them.
 #
-# Env: HS_BIN, HS_CONFIG, HEADSCALE_API, E2E_API_KEY, E2E_DEVICES.
+#   laptop-alice  alice@   untagged  (device view / focus / user-alias specs)
+#   bob-laptop    bob@     untagged  (focus, the tests-check spec)
+#   web1, web2    tag:web  tagged    (alias copy-expanded-devices spec)
+#
+# A tagged preauth key lands its node under headscale's built-in `tagged-devices` user, which keeps
+# `alice@` expanding to exactly one device so the device-view edge counts stay deterministic.
+#
+# Env: HS_BIN, HS_CONFIG, HEADSCALE_API, E2E_API_KEY, E2E_DEVICE_SPEC.
 set -euo pipefail
 
 HS=${HS_BIN:-./headscale}
 CFG=${HS_CONFIG:-config.yaml}
 API=${HEADSCALE_API:-http://127.0.0.1:8080}
 KEY=${E2E_API_KEY:?E2E_API_KEY is not set}
-DEVICES=${E2E_DEVICES:-2}
+command -v jq > /dev/null || { echo "jq is required to read headscale's JSON output"; exit 1; }
+# one space-separated "<hostname>:<user>[:<tag>...]" per device; cut -d: -f3- keeps a tag's own colon
+DEVICE_SPEC=${E2E_DEVICE_SPEC:-"laptop-alice:alice bob-laptop:bob web1:alice:tag:web web2:alice:tag:web"}
 
-# headscale resolves config paths (unix_socket!) relative to the current directory, so run the
-# CLI from the directory the server was started in (the CI apikey step uses working-directory for this)
+# headscale resolves config paths (noise/db/socket) relative to the cwd, so run the CLI from the
+# directory the server was started in (the CI apikey step uses working-directory for this)
 CFG_DIR=$(cd "$(dirname "$CFG")" && pwd)
 cd "$CFG_DIR"
 CFG=$(basename "$CFG")
 HS=$(basename "$HS")
 [ -x "$CFG_DIR/$HS" ] && HS="$CFG_DIR/$HS" || { echo "headscale binary not found at $CFG_DIR/$HS"; exit 1; }
 
-# preauth keys are keyed by user ID, not by name
-USER_ID=$("$HS" -c "$CFG" users list --output json | jq -r '.[] | select(.name=="alice") | .id')
-case "$USER_ID" in
-  "" | null) echo "user alice not found in headscale"; exit 1 ;;
-esac
+# the fixture users (bob is referenced by user aliases and by the tests-check spec; creating an
+# existing user is a no-op failure that we ignore)
+for spec in $DEVICE_SPEC; do
+  "$HS" -c "$CFG" users create "$(echo "$spec" | cut -d: -f2)" > /dev/null 2>&1 || true
+done
 
-# reusable so one key can register all the seeded clients
-PREAUTH=$("$HS" -c "$CFG" preauthkeys create --user "$USER_ID" --reusable -e 1h --output json | jq -r .key)
-[ -n "$PREAUTH" ] && [ "$PREAUTH" != null ] || { echo "preauth key creation failed"; exit 1; }
+EXPECTED=$(echo "$DEVICE_SPEC" | wc -w)
 
-# the install script starts a system tailscaled; per-instance sockets let
-# several clients register on one runner
+# the tailscale install script starts a system tailscaled; per-instance sockets let several clients
+# register on one runner
 sudo systemctl stop tailscaled 2>/dev/null || true
 
-for i in $(seq 1 "$DEVICES"); do
-  dir=/tmp/ts-e2e-$i
+for spec in $DEVICE_SPEC; do
+  name=$(echo "$spec" | cut -d: -f1)
+  user=$(echo "$spec" | cut -d: -f2)
+  tags=$(echo "$spec" | cut -d: -f3-)
+
+  # preauth keys are keyed by user ID, not by name; reusable so a failed registration can be retried
+  uid=$("$HS" -c "$CFG" users list --output json | jq -r ".[] | select(.name==\"$user\") | .id")
+  case "$uid" in "" | null) echo "user $user not found in headscale"; exit 1 ;;
+  esac
+  ARGS=(preauthkeys create --user "$uid" --reusable -e 1h --output json)
+  # trailing || true: under set -e a failed [ -n ] in a bare A && B list would exit the script
+  [ -n "$tags" ] && ARGS+=(--tags "$tags") || true
+  PREAUTH=$("$HS" -c "$CFG" "${ARGS[@]}" | jq -r '.key // empty')
+  [ -n "$PREAUTH" ] || { echo "preauth key creation failed for $name"; exit 1; }
+
+  dir=/tmp/ts-e2e-$name
   sock=$dir/ts.sock
   mkdir -p "$dir"
   sudo tailscaled --tun=userspace-networking --statedir="$dir" --socket="$sock" >"$dir/tailscaled.log" 2>&1 &
@@ -54,24 +77,28 @@ for i in $(seq 1 "$DEVICES"); do
   sudo tailscale --socket="$sock" up \
     --login-server="$API" \
     --auth-key="$PREAUTH" \
-    --hostname="e2e-dev$i" \
+    --hostname="$name" \
     --timeout=90s
-  echo "registered e2e-dev$i"
+  echo "registered $name (user $user${tags:+, tags $tags})"
 done
 
-# headscale writes the node rows after the noise handshake completes
+# headscale writes the node rows after the noise handshake completes; then assert the fixture names
 for _ in $(seq 1 40); do
-  n=$(curl -s -H "Authorization: Bearer $KEY" "$API/api/v1/node" | jq '.nodes | length')
-  if [ "${n:-0}" -ge "$DEVICES" ]; then
-    echo "tailnet seeded: $n devices"
-    exit 0
+  body=$(curl -s -H "Authorization: Bearer $KEY" "$API/api/v1/node")
+  n=$(printf '%s' "$body" | jq '.nodes | length')
+  if [ "${n:-0}" -ge "$EXPECTED" ]; then
+    got=$(printf '%s' "$body" | jq -r '.nodes[].name' | sort | tr '\n' ' ')
+    want=$(echo "$DEVICE_SPEC" | cut -d: -f1 | tr ' ' '\n' | sort | tr '\n' ' ')
+    [ "$got" = "$want" ] && { echo "tailnet seeded: $n devices ($got)"; exit 0; }
+    echo "tailnet names do not match the fixture: got [$got], want [$want]"
+    exit 1
   fi
   sleep 2
 done
 
-echo "tailnet seeding timed out (got ${n:-0} devices, expected $DEVICES)"
-for i in $(seq 1 "$DEVICES"); do
-  echo "--- /tmp/ts-e2e-$i/tailscaled.log"
-  cat "/tmp/ts-e2e-$i/tailscaled.log" || true
+echo "tailnet seeding timed out (got ${n:-0} devices, expected $EXPECTED)"
+for spec in $DEVICE_SPEC; do
+  echo "--- /tmp/ts-e2e-${spec%%:*}/tailscaled.log"
+  cat "/tmp/ts-e2e-${spec%%:*}/tailscaled.log" || true
 done
 exit 1

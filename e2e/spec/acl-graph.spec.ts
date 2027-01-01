@@ -31,35 +31,76 @@ const selOptions = (page: Page) =>
     ),
   );
 
-/** Right-click the dst edge to open the menu: first wait for the edge path to render back (after a tab switch measured is transiently 0, so edges briefly vanish),
- * then retry scanning along the path for a point not covered by a node card that hits .xy-edge-hit (seed: edge * -> *:* with id d:0:*) */
-async function openDstEdgeMenu(page: Page) {
-  const scan = () =>
-    page.evaluate(() => {
-      const p = document.querySelector('path.xy-edge-hit[data-xy-edge-id="d:0:*"]');
-      if (!p || !(p instanceof SVGPathElement)) return null;
+type Point = { x: number; y: number };
+
+/**
+ * Screen point on an edge hit path, sampled along the stroke via getPointAtLength + getScreenCTM.
+ * `unoccluded` = the point is covered by the hit path itself (no node card on top). Returns null when
+ * the path is missing, and when `unoccluded` and every sample is covered by a card.
+ */
+function edgePathPoint(page: Page, edgeId: string, unoccluded: boolean): Promise<Point | null> {
+  return page.evaluate(
+    ({ id, free }) => {
+      const p = document.querySelector(`path.xy-edge-hit[data-xy-edge-id="${id}"]`);
+      if (!(p instanceof SVGPathElement)) return null;
       const len = p.getTotalLength();
-      for (const t of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75]) {
+      const at = (t: number): Point => {
         const q = p.getPointAtLength(len * t);
-        const m = p.getScreenCTM();
-        if (!m) return null;
-        const x = m.a * q.x + m.c * q.y + m.e;
-        const y = m.b * q.x + m.d * q.y + m.f;
-        if (document.elementFromPoint(x, y)?.classList.contains('xy-edge-hit')) return { x, y };
+        const m = p.getScreenCTM()!;
+        return { x: m.a * q.x + m.c * q.y + m.e, y: m.b * q.x + m.d * q.y + m.f };
+      };
+      const ts = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75];
+      if (free) {
+        for (const t of ts) {
+          const pt = at(t);
+          if (document.elementFromPoint(pt.x, pt.y)?.classList.contains('xy-edge-hit')) return pt;
+        }
+        return null;
       }
-      return null;
-    });
-  await expect(graph(page).locator('path.xy-edge-hit[data-xy-edge-id="d:0:*"]')).toBeAttached({
-    timeout: 5000,
-  });
-  let pt = await scan();
+      return at(ts[0]);
+    },
+    { id: edgeId, free: unoccluded },
+  );
+}
+
+/**
+ * Right-click an edge to open its menu, then assert one menu item is visible.
+ *
+ * The layout (and so which card covers the stroke) depends on the seeded tailnet, so a real
+ * right-click is attempted at an unoccluded point on the stroke, retried while the graph settles.
+ * If every sample stays covered, the contextmenu event is dispatched on the hit path itself: the
+ * app handler only reads clientX/Y from the event, so the menu opens at a point on the stroke even
+ * when a card sits on top of it. (The fallback also covers the case where a real click lands on a
+ * node card and opens the wrong menu.)
+ */
+async function openEdgeMenuAt(page: Page, edgeId: string, wantItem: string) {
+  const path = graph(page).locator(`path.xy-edge-hit[data-xy-edge-id="${edgeId}"]`);
+  // after a tab switch measured is transiently 0, so edges briefly vanish: wait for the path to render back
+  await expect(path).toBeAttached({ timeout: 5000 });
+  // an open menu's transparent backdrop covers the whole viewport, so a right-click for the next menu
+  // lands on the backdrop: close whatever is open before scanning
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  let pt: Point | null = null;
   for (let i = 0; i < 15 && !pt; i++) {
-    await page.waitForTimeout(200);
-    pt = await scan();
+    pt = await edgePathPoint(page, edgeId, true);
+    if (!pt) await page.waitForTimeout(200);
   }
-  expect(pt).not.toBeNull();
-  await page.mouse.click(pt!.x, pt!.y, { button: 'right' });
-  await expectVisible(ctxMenuItem(page, 'edge-port'));
+  if (pt) {
+    await page.mouse.click(pt.x, pt.y, { button: 'right' });
+    if (await ctxMenuItem(page, wantItem).isVisible().catch(() => false)) return;
+    // the click landed on a card that covers the stroke: the menu that opened is the wrong one
+    await page.keyboard.press('Escape');
+  }
+  const mid = (await edgePathPoint(page, edgeId, false))!;
+  expect(mid, `edge ${edgeId} has no path to open a menu on`).toBeTruthy();
+  await path.dispatchEvent('contextmenu', { clientX: mid.x, clientY: mid.y });
+  await expectVisible(ctxMenuItem(page, wantItem));
+}
+
+/** Right-click the seed rule's dst edge (* -> *:* , id d:0:*) and assert its Set ports item */
+async function openDstEdgeMenu(page: Page) {
+  await openEdgeMenuAt(page, 'd:0:*', 'edge-port');
 }
 
 /** Find blank points on the canvas that hit the pane directly (not covered by any node/edge), for triggering the canvas right-click menu.
@@ -79,6 +120,33 @@ async function blankPanePoints(page: Page, count = 1): Promise<{ x: number; y: n
     }
     return out;
   }, count);
+}
+
+/**
+ * Open a pane-context menu at a blank spot and click one of its items. A node can slide onto the chosen
+ * spot while the fit animation settles, so the spot is re-scanned and the right-click retried; the last
+ * attempt dispatches contextmenu on the pane itself (the pane handler only reads the event coordinates).
+ */
+async function paneMenu(page: Page, action: string) {
+  await page.waitForTimeout(600); // initial fit must settle before scanning
+  const item = ctxMenuItem(page, action);
+  for (let i = 0; i < 4; i++) {
+    const [spot] = await blankPanePoints(page);
+    expect(spot, 'need a blank pane spot').toBeTruthy();
+    await page.mouse.click(spot!.x, spot!.y, { button: 'right' });
+    if (await item.isVisible().catch(() => false)) {
+      await item.click();
+      return;
+    }
+    await page.waitForTimeout(300);
+  }
+  const [spot] = await blankPanePoints(page);
+  expect(spot, 'need a blank pane spot').toBeTruthy();
+  await graph(page)
+    .locator('.xy-pane')
+    .dispatchEvent('contextmenu', { clientX: spot!.x, clientY: spot!.y });
+  await expectVisible(item);
+  await item.click();
 }
 
 async function openGraphTab(page: Page) {
@@ -586,43 +654,9 @@ test.describe('ACL Graph tab', () => {
     }
   });
 
-  /** Generic edge menu opener: wait for the hit path to render, then right-click a point on it that is not covered by a node card */
+  /** Generic edge menu opener (edge-delete is the item every edge menu carries) */
   async function openEdgeMenu(page: Page, edgeId: string) {
-    const scan = () =>
-      page.evaluate((id) => {
-        const p = document.querySelector(`path.xy-edge-hit[data-xy-edge-id="${id}"]`);
-        if (!p || !(p instanceof SVGPathElement)) return null;
-        const len = p.getTotalLength();
-        for (const t of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75]) {
-          const q = p.getPointAtLength(len * t);
-          const m = p.getScreenCTM();
-          if (!m) return null;
-          const x = m.a * q.x + m.c * q.y + m.e;
-          const y = m.b * q.x + m.d * q.y + m.f;
-          if (document.elementFromPoint(x, y)?.classList.contains('xy-edge-hit')) return { x, y };
-        }
-        return null;
-      }, edgeId);
-    await expect(graph(page).locator(`path.xy-edge-hit[data-xy-edge-id="${edgeId}"]`)).toBeAttached({
-      timeout: 5000,
-    });
-    let pt = await scan();
-    for (let i = 0; i < 15 && !pt; i++) {
-      await page.waitForTimeout(200);
-      pt = await scan();
-    }
-    expect(pt, `edge ${edgeId} hittable point`).not.toBeNull();
-    await page.mouse.click(pt!.x, pt!.y, { button: 'right' });
-    await expectVisible(ctxMenuItem(page, 'edge-delete'));
-  }
-
-  /** Open a pane-context menu at a blank spot and click one of its items */
-  async function paneMenu(page: Page, action: string) {
-    await page.waitForTimeout(600); // initial fit must settle before scanning
-    const [spot] = await blankPanePoints(page);
-    expect(spot, 'need a blank pane spot').toBeTruthy();
-    await page.mouse.click(spot!.x, spot!.y, { button: 'right' });
-    await ctxMenuItem(page, action).click();
+    await openEdgeMenuAt(page, edgeId, 'edge-delete');
   }
 
   /** Place a tailnet user card from the pane menu (option index in the user select, 1-based: 1 = alice@) */
@@ -640,19 +674,7 @@ test.describe('ACL Graph tab', () => {
       timeout: 5000,
     });
     for (let i = 0; i < 20; i++) {
-      const pt = await page.evaluate((id) => {
-        const p = document.querySelector(`path.xy-edge-hit[data-xy-edge-id="${id}"]`);
-        if (!p || !(p instanceof SVGPathElement)) return null;
-        const len = p.getTotalLength();
-        for (const t of [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65]) {
-          const q = p.getPointAtLength(len * t);
-          const m = p.getScreenCTM();
-          const x = m.a * q.x + m.c * q.y + m.e;
-          const y = m.b * q.x + m.d * q.y + m.f;
-          if (document.elementFromPoint(x, y)?.classList.contains('xy-edge-hit')) return { x, y };
-        }
-        return null;
-      }, edgeId);
+      const pt = await edgePathPoint(page, edgeId, true);
       if (pt) return pt;
       await page.waitForTimeout(200);
     }
@@ -1093,13 +1115,14 @@ test.describe('ACL Graph tab', () => {
     await dlg.locator('input:not([type=submit])').nth(1).fill('192.168.99.99');
     await dlg.locator('input[type=submit]').click();
     const node = graph(page).locator(`[data-xy-node-id="al:${name}"]`);
-    await expectVisible(node.getByText('➡️ 192.168.99.99'));
-
+    // the card shows the ip in its overlay-select editor (the old ➡️ text row was removed),
+    // so read the editor's value rather than a rendered string
     const ip = node.locator('overlay-select input');
+    await expect(ip).toHaveValue('192.168.99.99');
     await ip.click();
     await ip.fill('10.9.9.9');
     await ip.press('Enter');
-    await expectVisible(node.getByText('➡️ 10.9.9.9'));
+    await expect(ip).toHaveValue('10.9.9.9');
     await page.locator('input[type=submit]').click();
     await expect
       .poll(async () => JSON.parse(await getPolicy()).hosts?.[name], { timeout: 10_000 })
@@ -1191,9 +1214,7 @@ test.describe('ACL Graph 补充覆盖(复制设备 / focus / fit view / 删除�
     await page.mouse.up();
     await page.waitForTimeout(200);
 
-    const spot = await blankPanePoints(page, 1);
-    await page.mouse.click(spot[0].x, spot[0].y, { button: 'right' });
-    await ctxMenuItem(page, 'fit-view').click();
+    await paneMenu(page, 'fit-view');
     await page.waitForTimeout(900); // fit 动画
 
     const allVisible = await page.evaluate(() => {
