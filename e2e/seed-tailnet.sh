@@ -88,7 +88,9 @@ for _ in $(seq 1 40); do
   n=$(printf '%s' "$body" | jq '.nodes | length')
   if [ "${n:-0}" -ge "$EXPECTED" ]; then
     got=$(printf '%s' "$body" | jq -r '.nodes[].name' | sort | tr '\n' ' ')
-    want=$(echo "$DEVICE_SPEC" | cut -d: -f1 | tr ' ' '\n' | sort | tr '\n' ' ')
+    # cut reads whole lines, so the names have to be taken word by word (feeding the one-line
+    # DEVICE_SPEC to cut -d: -f1 collapses it to the first hostname)
+    want=$(for s in $DEVICE_SPEC; do echo "${s%%:*}"; done | sort | tr '\n' ' ')
     [ "$got" = "$want" ] && { echo "tailnet seeded: $n devices ($got)"; exit 0; }
     echo "tailnet names do not match the fixture: got [$got], want [$want]"
     exit 1
