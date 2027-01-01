@@ -417,7 +417,7 @@ export function buildConfigGraph(
         target: `al:${tag}`,
         sourceHandle: 'out',
         targetHandle: 'in',
-        label: 'own',
+        label: $localize`:@@app.acl-graph.edge-own:own`,
         animated: false,
         data: { dir: 'owner', sec: undefined, key: tag, alias: o, dashed: true, display: true },
       });
@@ -432,7 +432,7 @@ export function buildConfigGraph(
         target: `al:${group}`,
         sourceHandle: 'out',
         targetHandle: 'in',
-        label: 'member',
+        label: $localize`:@@app.acl-graph.edge-member:member`,
         animated: false,
         data: { dir: 'member', sec: undefined, key: group, alias: m, dashed: true, display: true },
       });
@@ -613,7 +613,7 @@ export function buildDeviceGraph(
       resolveAlias(a, policy, devices).forEach((d) => addBadge(d, `✅${cidr}`)),
     );
   (aa.exitNode ?? []).forEach((a) =>
-    resolveAlias(a, policy, devices).forEach((d) => addBadge(d, '✅exit')),
+    resolveAlias(a, policy, devices).forEach((d) => addBadge(d, $localize`:@@app.acl-graph.exit-badge:✅exit`)),
   );
 
   const plain = devices.filter((d) => !d.tags.length);

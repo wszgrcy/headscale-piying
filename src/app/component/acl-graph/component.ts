@@ -492,7 +492,9 @@ export class AclGraphFCC extends BaseControl {
       if (stripped) {
         // backend hard rule: dst must keep an explicit port; ports stripped to * for non-port protocols
         for (const m of members) acls[m]!.dst = stripDstPorts(acls[m]!.dst);
-        this.toast.add(`⚠️ protocol ${p} doesn't support ports, rule ports normalized to *`);
+        this.toast.add(
+          $localize`:@@app.acl-graph.proto-no-port:⚠️ protocol ${p} doesn't support ports, rule ports normalized to *:proto:`,
+        );
       }
     }
     this.setAcls(acls);
@@ -513,7 +515,7 @@ export class AclGraphFCC extends BaseControl {
     if (!r) return;
     acls.splice(index + 1, 0, structuredClone(r));
     this.setAcls(acls);
-    this.toast.add('📋 rule copied, edges kept; just edit proto/ports');
+    this.toast.add($localize`:@@app.acl-graph.rule-copied:📋 rule copied, edges kept; just edit proto/ports`);
   }
 
   /** Delete the whole logical rule (all members of the merged group) */
@@ -535,7 +537,7 @@ export class AclGraphFCC extends BaseControl {
     const list = resolveAlias(alias, this.policy(), this.devices());
     this.writeList(
       list,
-      `📋 copied ${list.length} devices expanded from ${alias}`,
+      $localize`:@@app.acl-graph.devices-copied:📋 copied ${list.length} devices expanded from ${alias}:count:alias:`,
       `${alias} → ${list.join(', ')}`,
     );
   }
@@ -573,12 +575,17 @@ export class AclGraphFCC extends BaseControl {
     const sec = { host: 'hosts', group: 'groups', tag: 'tagOwners' } as const;
     const key = sec[classifyAlias(alias, this.policy()) as keyof typeof sec];
     if (!key || !cur[key]?.[alias]) {
-      this.toast.add('ℹ️ this alias has no standalone definition to delete', { type: 'info' });
+      this.toast.add(
+        $localize`:@@app.acl-graph.no-definition:ℹ️ this alias has no standalone definition to delete`,
+        { type: 'info' },
+      );
       return;
     }
     delete cur[key][alias];
     this.valueAndTouchedChange(cur);
-    this.toast.add(`🗑 deleted definition ${alias}`, { type: 'success' });
+    this.toast.add($localize`:@@app.acl-graph.def-deleted:🗑 deleted definition ${alias}:alias:`, {
+      type: 'success',
+    });
   }
 
   protected readonly portCapableByRule = computed<Record<number, boolean>>(() => {
@@ -604,7 +611,7 @@ export class AclGraphFCC extends BaseControl {
     const cur = entry ? (splitDst(entry).ports ?? '') : '';
     this.dialog
       .openDialog({
-        title: `🔌 Set ports ${alias}`,
+        title: $localize`:@@app.acl-graph.set-ports-title:🔌 Set ports ${alias}:alias:`,
         value: { port: cur },
         schema: v.object({
           port: v.optional(portListField()),
@@ -623,7 +630,9 @@ export class AclGraphFCC extends BaseControl {
           return true;
         },
       })
-      .closed.subscribe((r) => r && this.toast.add('🔌 ports updated', { type: 'success' }));
+      .closed.subscribe(
+        (r) => r && this.toast.add($localize`:@@app.acl-graph.ports-updated:🔌 ports updated`, { type: 'success' }),
+      );
   }
 
   /** Chips beyond src/dst (ssh users, grant ip / app / via, nodeAttr attr) live on the rule card; src/dst stay graph edges */
@@ -715,7 +724,7 @@ export class AclGraphFCC extends BaseControl {
     if (!item) return;
     arr.splice(Number(key) + 1, 0, structuredClone(item));
     this.writeSections({ [secKey]: arr } as Partial<GraphPolicy>);
-    this.toast.add(`📋 ${sec} entry copied`);
+    this.toast.add($localize`:@@app.acl-graph.sec-copied:📋 ${sec} entry copied:section:`);
   }
 
   deleteSec(sec: Sec, key: string): void {
@@ -749,7 +758,7 @@ export class AclGraphFCC extends BaseControl {
     const cur = ssh[Number(key)]?.checkPeriod ?? '';
     this.dialog
       .openDialog({
-        title: '⏱ checkPeriod (ssh rule)',
+        title: $localize`:@@app.acl-graph.check-period-title:⏱ checkPeriod (ssh rule)`,
         value: { period: cur },
         schema: v.object({
           period: v.optional(checkPeriodField()),
@@ -766,7 +775,10 @@ export class AclGraphFCC extends BaseControl {
           return true;
         },
       })
-      .closed.subscribe((r) => r && this.toast.add('⏱ checkPeriod updated', { type: 'success' }));
+      .closed.subscribe(
+        (r) =>
+          r && this.toast.add($localize`:@@app.acl-graph.check-period-updated:⏱ checkPeriod updated`, { type: 'success' }),
+      );
   }
 
   /** Options the chip picker offers per section, from the shared picker definition of each position */
@@ -823,11 +835,15 @@ export class AclGraphFCC extends BaseControl {
     const next = String(ip ?? '').trim();
     if (!next) return;
     if (!isIpOrCidr(next)) {
-      this.toast.add('⚠️ host ip must be an IPv4/IPv6 address or CIDR');
+      this.toast.add(
+        $localize`:@@app.acl-graph.host-ip-invalid:⚠️ host ip must be an IPv4/IPv6 address or CIDR`,
+      );
       return;
     }
     this.setPolicySection('hosts', alias, next);
-    this.toast.add(`🌐 host ${alias} → ${next}`);
+    this.toast.add(
+      $localize`:@@app.acl-graph.host-ip-set:🌐 host ${alias} → ${next}:alias:ip:`,
+    );
   }
 
   /** Rename a route approval cidr: move the approver list to the new key (merged with an existing entry), delete the old key */
@@ -835,7 +851,9 @@ export class AclGraphFCC extends BaseControl {
     const next = String(cidr ?? '').trim();
     if (!next || next === oldCidr) return;
     if (!isIpOrCidr(next)) {
-      this.toast.add('⚠️ route cidr must be an IPv4/IPv6 address or CIDR');
+      this.toast.add(
+        $localize`:@@app.acl-graph.route-cidr-invalid:⚠️ route cidr must be an IPv4/IPv6 address or CIDR`,
+      );
       return;
     }
     const p = structuredClone(this.policy()) as Record<string, any>;
@@ -847,7 +865,9 @@ export class AclGraphFCC extends BaseControl {
     aa['routes'] = routes;
     p['autoApprovers'] = aa;
     this.writeSections({ autoApprovers: aa } as Partial<GraphPolicy>);
-    this.toast.add(`🧭 route cidr ${oldCidr} → ${next}`);
+    this.toast.add(
+      $localize`:@@app.acl-graph.route-cidr-moved:🧭 route cidr ${oldCidr} → ${next}:old:new:`,
+    );
   }
 
   /** Route approval (autoApprovers.routes) creation: cidr + approver aliases */
@@ -856,10 +876,10 @@ export class AclGraphFCC extends BaseControl {
     this.closeCtx();
     this.dialog
       .openDialog({
-        title: '✅ Route auto-approval (autoApprovers.routes)',
+        title: $localize`:@@app.acl-graph.route-approval-title:✅ Route auto-approval (autoApprovers.routes)`,
         value: { cidr: '10.0.0.0/24', approvers: [] },
         schema: v.object({
-          cidr: v.pipe(ipCidrField(), v.title('route cidr')),
+          cidr: v.pipe(ipCidrField(), v.title($localize`:@@app.validation.route-cidr:route cidr`)),
           approvers: this.membersField('tagowner'),
         }),
         applyValue: async (val: any) => {
@@ -875,7 +895,9 @@ export class AclGraphFCC extends BaseControl {
           return true;
         },
       })
-      .closed.subscribe((r) => r && this.toast.add('✅ route approval set', { type: 'success' }));
+      .closed.subscribe(
+        (r) => r && this.toast.add($localize`:@@app.acl-graph.route-approval-set:✅ route approval set`, { type: 'success' }),
+      );
   }
 
   /** Exit node approval (autoApprovers.exitNode) */
@@ -884,7 +906,7 @@ export class AclGraphFCC extends BaseControl {
     this.closeCtx();
     this.dialog
       .openDialog({
-        title: '✅ Exit node auto-approval (autoApprovers.exitNode)',
+        title: $localize`:@@app.acl-graph.exit-approval-title:✅ Exit node auto-approval (autoApprovers.exitNode)`,
         value: { approvers: this.policy().autoApprovers?.exitNode ?? [] },
         schema: v.object({ approvers: this.membersField('tagowner') }),
         applyValue: async (val: any) => {
@@ -900,7 +922,13 @@ export class AclGraphFCC extends BaseControl {
           return true;
         },
       })
-      .closed.subscribe((r) => r && this.toast.add('✅ exit node approval set', { type: 'success' }));
+      .closed.subscribe(
+        (r) =>
+          r &&
+          this.toast.add($localize`:@@app.acl-graph.exit-approval-set:✅ exit node approval set`, {
+            type: 'success',
+          }),
+      );
   }
 
   // ---------------- New group / host / tagOwners ----------------
@@ -921,7 +949,7 @@ export class AclGraphFCC extends BaseControl {
       }),
       actions.wrappers.set(['label-wrapper']),
       actions.props.patch({ labelPosition: 'left' }),
-      v.title('👥 Members'),
+      v.title($localize`:@@app.validation.members:👥 Members`),
     );
   }
 
@@ -940,13 +968,16 @@ export class AclGraphFCC extends BaseControl {
     this.closeCtx();
     const users = this.pickerSources().users;
     if (!users.length) {
-      this.toast.add('No tailnet users available (create them on the user page first)', { type: 'error' });
+      this.toast.add(
+        $localize`:@@app.acl-graph.no-users:No tailnet users available (create them on the user page first)`,
+        { type: 'error' },
+      );
       return;
     }
     const opts = users.map((u) => `${u}@`);
     this.dialog
       .openDialog({
-        title: '➕ Place user card (reference a tailnet user)',
+        title: $localize`:@@app.acl-graph.place-user-title:➕ Place user card (reference a tailnet user)`,
         value: { user: opts[0] },
         schema: v.object({
           // plain picklists need the select component + options input (node.ts pattern), otherwise
@@ -955,7 +986,7 @@ export class AclGraphFCC extends BaseControl {
             v.picklist(opts),
             setComponent('select'),
             actions.inputs.patch({ options: opts }),
-            v.title('user'),
+            v.title($localize`:@@app.validation.user:user`),
           ),
         }),
         applyValue: async (val: any) => {
@@ -984,14 +1015,20 @@ export class AclGraphFCC extends BaseControl {
     const groups = this.policy().groups ?? {};
     this.dialog
       .openDialog({
-        title: '➕ New group',
+        title: $localize`:@@app.acl-graph.new-group-title:➕ New group`,
         value: { name: this.nextDefaultName((n) => `group:${n}` in groups, 'group-'), members: [] },
         schema: v.object({
           name: v.pipe(
             v.string(),
-            v.check((x: string) => /^[\w-]+$/.test(x), 'letters/digits/-/_ only'),
-            v.check((x: string) => !(`group:${x}` in groups), 'this group already exists'),
-            v.title('name (group:)'),
+            v.check(
+              (x: string) => /^[\w-]+$/.test(x),
+              $localize`:@@app.validation.chars-only:letters/digits/-/_ only`,
+            ),
+            v.check(
+              (x: string) => !(`group:${x}` in groups),
+              $localize`:@@app.validation.group-exists:this group already exists`,
+            ),
+            v.title($localize`:@@app.validation.group-name:name (group:)`),
           ),
           members: this.membersField('group-member'),
         }),
@@ -1004,7 +1041,9 @@ export class AclGraphFCC extends BaseControl {
           return true;
         },
       })
-      .closed.subscribe((r) => r && this.toast.add('✅ group created', { type: 'success' }));
+      .closed.subscribe(
+        (r) => r && this.toast.add($localize`:@@app.acl-graph.group-created:✅ group created`, { type: 'success' }),
+      );
   }
 
   createHost(): void {
@@ -1013,16 +1052,22 @@ export class AclGraphFCC extends BaseControl {
     const hosts = this.policy().hosts ?? {};
     this.dialog
       .openDialog({
-        title: '➕ New host',
+        title: $localize`:@@app.acl-graph.new-host-title:➕ New host`,
         value: { name: this.nextDefaultName((n) => n in hosts, 'host-'), ip: '' },
         schema: v.object({
           name: v.pipe(
             v.string(),
-            v.check((x: string) => /^[\w-]+$/.test(x), 'letters/digits/-/_ only'),
-            v.check((x: string) => !(x in hosts), 'this host already exists'),
-            v.title('name'),
+            v.check(
+              (x: string) => /^[\w-]+$/.test(x),
+              $localize`:@@app.validation.chars-only:letters/digits/-/_ only`,
+            ),
+            v.check(
+              (x: string) => !(x in hosts),
+              $localize`:@@app.validation.host-exists:this host already exists`,
+            ),
+            v.title($localize`:@@app.validation.name:name`),
           ),
-          ip: v.pipe(ipCidrField(), v.title('ip/CIDR (v4/v6)')),
+          ip: v.pipe(ipCidrField(), v.title($localize`:@@app.validation.ip-cidr:ip/CIDR (v4/v6)`)),
         }),
         applyValue: async (val: any) => {
           if (p)
@@ -1033,7 +1078,9 @@ export class AclGraphFCC extends BaseControl {
           return true;
         },
       })
-      .closed.subscribe((r) => r && this.toast.add('✅ host created', { type: 'success' }));
+      .closed.subscribe(
+        (r) => r && this.toast.add($localize`:@@app.acl-graph.host-created:✅ host created`, { type: 'success' }),
+      );
   }
 
   createTagOwner(): void {
@@ -1042,7 +1089,7 @@ export class AclGraphFCC extends BaseControl {
     const tagOwners = this.policy().tagOwners ?? {};
     this.dialog
       .openDialog({
-        title: '⚙️ Set tag owners (tagOwners)',
+        title: $localize`:@@app.acl-graph.tag-owners-title:⚙️ Set tag owners (tagOwners)`,
         value: {
           tag: this.nextDefaultName((n) => n in tagOwners, 'tag:tag-'),
           owners: [],
@@ -1050,8 +1097,11 @@ export class AclGraphFCC extends BaseControl {
         schema: v.object({
           tag: v.pipe(
             v.string(),
-            v.check((x: string) => /^tag:[\w-]+$/.test(x), 'format: tag:xxx'),
-            v.title('tag'),
+            v.check(
+              (x: string) => /^tag:[\w-]+$/.test(x),
+              $localize`:@@app.validation.tag-format:format: tag:xxx`,
+            ),
+            v.title($localize`:@@app.validation.tag:tag`),
           ),
           owners: this.membersField('tagowner'),
         }),
@@ -1065,6 +1115,11 @@ export class AclGraphFCC extends BaseControl {
           return true;
         },
       })
-      .closed.subscribe((r) => r && this.toast.add('✅ tagOwners updated', { type: 'success' }));
+      .closed.subscribe(
+        (r) =>
+          r && this.toast.add($localize`:@@app.acl-graph.tagowners-updated:✅ tagOwners updated`, {
+            type: 'success',
+          }),
+      );
   }
 }

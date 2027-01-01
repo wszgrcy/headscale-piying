@@ -7,6 +7,7 @@
         class="btn btn-circle btn-ghost btn-xs tooltip"
         [cdkCopyToClipboard]="item.message"
         data-tip="copy"
+        i18n-attr="data-tip:@@app.common.copy"
       >
         <mat-icon class="micon-4">content_copy</mat-icon>
       </button>
@@ -35,7 +36,7 @@
     </div>
     @if (!item.modal) {
       <form method="dialog" class="modal-backdrop">
-        <button (click)="item.close(undefined)">close</button>
+        <button (click)="item.close(undefined)" i18n="@@app.common.close">close</button>
       </form>
     }
   </dialog>

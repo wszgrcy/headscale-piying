@@ -15,10 +15,10 @@
           <mat-icon class="micon-4">{{ enable ? 'close' : 'check' }} </mat-icon>
         </button>
         @if (enable) {
-          <div class="badge badge-success">enable</div>
+          <div class="badge badge-success" i18n="@@app.node.enable">enable</div>
         }
         @if (isSubnetRoutes | pure: approvedRoutes$$() : item) {
-          <div class="badge badge-info">subnet</div>
+          <div class="badge badge-info" i18n="@@app.node.subnet">subnet</div>
         }
       </li>
     }

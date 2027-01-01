@@ -14,7 +14,7 @@
       <span class="badge badge-accent badge-xs">{{ t.replace('tag:', '') }}</span>
     }
     @if (!d().online) {
-      <span class="badge badge-xs badge-warning">offline</span>
+      <span class="badge badge-xs badge-warning" i18n="@@app.node.offline">offline</span>
     }
   </div>
   @if (d().routes.length) {

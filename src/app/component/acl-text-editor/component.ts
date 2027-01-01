@@ -96,7 +96,10 @@ export class ACLTxtEditorFCC extends BaseControl {
       try {
         this.valueAndTouchedChange(JSON.parse(raw));
       } catch {
-        this.#toast.add('Editor content is not valid JSON, the form model keeps the last valid value', { type: 'error' });
+        this.#toast.add(
+          $localize`:@@app.acl-text-editor.invalid-json:Editor content is not valid JSON, the form model keeps the last valid value`,
+          { type: 'error' },
+        );
       }
     });
 

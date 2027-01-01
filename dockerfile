@@ -1,3 +1,8 @@
-FROM nginx:1.29.4-alpine AS builder
-COPY dist /usr/share/nginx/html
+FROM nginx:1.31.11-alpine AS builder
+
+COPY dist/. /usr/share/nginx/html
+
 COPY ./build/docker-asset/nginx /etc/nginx
+
+ENV LOCALE=default
+EXPOSE 80

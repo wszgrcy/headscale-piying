@@ -86,14 +86,17 @@ const USER_WITHOUT_AT = new Set<PickCtx>(['ssh-users']);
 export function sourceOptions(ctx: PickCtx, s: PickerSources): SourceOption[] {
   const kinds = CTX_KINDS[ctx];
   const out: SourceOption[] = [];
-  if (kinds.includes('any')) out.push({ label: 'Any', value: '*' });
+  if (kinds.includes('any')) out.push({ label: $localize`:@@app.acl.any:Any`, value: '*' });
   if (kinds.includes('user')) {
     const at = USER_WITHOUT_AT.has(ctx) ? '' : '@';
-    out.push({ label: 'User', children: s.users.map((u) => ({ label: u, value: `${u}${at}` })) });
+    out.push({
+      label: $localize`:@@app.acl.user:User`,
+      children: s.users.map((u) => ({ label: u, value: `${u}${at}` })),
+    });
   }
   if (kinds.includes('group')) {
     out.push({
-      label: 'Group',
+      label: $localize`:@@app.acl.group:Group`,
       children: s.groups.map((g) => ({ label: g.slice('group:'.length), value: g })),
     });
   }
@@ -101,44 +104,47 @@ export function sourceOptions(ctx: PickCtx, s: PickerSources): SourceOption[] {
     // Custom input creates `tag:<name>`; tagOwners must define it before check passes, which is the
     // intended workflow (backend reports "tag not found" until owners are set).
     out.push({
-      label: 'Tag',
+      label: $localize`:@@app.acl.tag:Tag`,
       prefix: 'tag:',
       children: s.tags.map((t) => ({ label: t.slice('tag:'.length), value: t })),
-      define: v.pipe(v.string(), v.check(isTagName, 'tag name must start with an ASCII letter')),
+      define: v.pipe(v.string(), v.check(isTagName, $localize`:@@app.validation.tag-name-start-letter:tag name must start with an ASCII letter`)),
     });
   }
   if (kinds.includes('host')) {
     // Custom host name; the ip is defined on the hosts fieldset / host card afterwards.
     out.push({
-      label: 'Host',
+      label: $localize`:@@app.acl.host:Host`,
       children: s.hosts.map(([h, ip]) => ({ label: `${h} (${ip})`, value: h })),
-      define: v.pipe(v.string(), v.check(isHostName, 'host name cannot include @ or :')),
+      define: v.pipe(v.string(), v.check(isHostName, $localize`:@@app.validation.host-name-no-at:host name cannot include @ or :`)),
     });
   }
   if (kinds.includes('ip')) {
     out.push({
-      label: 'Ip/Cidr',
+      label: $localize`:@@app.acl.ip-cidr:Ip/Cidr`,
       children: s.cidrs.map((c) => ({ label: c, value: c })),
       define: ipCidrField(),
     });
   }
   if (ctx === 'grant-app') {
     out.push({
-      label: 'Cap',
+      label: $localize`:@@app.acl.cap:Cap`,
       children: CAP_OPTIONS.map((c) => ({ label: c, value: c })),
-      define: v.pipe(v.string(), v.check(isCapName, 'capability name: name / domain/path, not a URL')),
+      define: v.pipe(
+        v.string(),
+        v.check(isCapName, $localize`:@@app.validation.cap-name:capability name: name / domain/path, not a URL`),
+      ),
     });
   }
   if (ctx === 'grant-ip') {
     out.push({
-      label: 'Protocol:port',
+      label: $localize`:@@app.acl.protocol-port:Protocol:port`,
       children: GRANT_IP_SUGGESTIONS.map((i) => ({ label: i, value: i })),
     });
   }
   const ag = CTX_AUTOGROUPS[ctx];
   if (ag.length) {
     out.push({
-      label: 'Autogroup',
+      label: $localize`:@@app.acl.autogroup:Autogroup`,
       children: ag.map((a) => ({ label: a.slice('autogroup:'.length), value: a })),
     });
   }

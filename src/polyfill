@@ -1,1 +1,2 @@
 import 'core-js/proposals/promise-with-resolvers';
+import '@angular/localize/init';

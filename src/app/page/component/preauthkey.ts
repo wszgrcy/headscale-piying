@@ -26,12 +26,12 @@ const newDate = new Date();
 newDate.setDate(newDate.getDate() + 90);
 const CreateDefine = v.pipe(
   v.object({
-    reusable: v.pipe(v.optional(v.boolean(), true), v.title('reusable')),
-    ephemeral: v.pipe(v.optional(v.boolean(), false), v.title('ephemeral')),
+    reusable: v.pipe(v.optional(v.boolean(), true), v.title($localize`:@@app.register.reusable:reusable`)),
+    ephemeral: v.pipe(v.optional(v.boolean(), false), v.title($localize`:@@app.register.ephemeral:ephemeral`)),
     expiration: v.pipe(
       v.optional(v.string(), newDate.toISOString()),
       setComponent('date'),
-      v.title('expiration'),
+      v.title($localize`:@@app.common.expiration:expiration`),
       formConfig({
         transformer: {
           toModel(value) {
@@ -47,7 +47,7 @@ const CreateDefine = v.pipe(
       v.optional(v.array(v.string())),
       asControl(),
       setComponent('node-tag'),
-      v.title('aclTags'),
+      v.title($localize`:@@app.register.acl-tags:aclTags`),
       actions.wrappers.set(['label-wrapper']),
     ),
   }),
@@ -250,14 +250,16 @@ export const PreAuthkeyPageDefine = v.pipe(
         add: v.pipe(
           NFCSchema,
           setComponent('button'),
-          actions.inputs.patch({ content: { icon: { fontIcon: 'add' }, title: 'add' } }),
+          actions.inputs.patch({
+            content: { icon: { fontIcon: 'add' }, title: $localize`:@@app.common.add:add` },
+          }),
           actions.inputs.patchAsync({
             clicked: (field) => {
               const defineField = field.get(['@preauthkey'])!;
               return () => {
                 const dialog: DialogService = field.context['dialog'];
                 dialog.openDialog({
-                  title: 'new',
+                  title: $localize`:@@app.common.new:new`,
                   schema: v.pipe(CreateDefine),
                   applyValue: async (value) => {
                     const defineProps = defineField?.props()['user$$']() as User;
@@ -267,23 +269,25 @@ export const PreAuthkeyPageDefine = v.pipe(
                     );
 
                     field.injector.get(ConfirmService).open({
-                      title: 'apikey',
+                      title: $localize`:@@app.apikey.confirm-title:apikey`,
                       message: result.preAuthKey!.key!,
                       buttons: [
                         {
-                          label: 'copy',
+                          label: $localize`:@@app.common.copy:copy`,
                           close: async () => {
                             const a = field.injector.get(Clipboard).copy(result.preAuthKey!.key!);
                             if (a) {
                               field.injector
                                 .get(ToastService)
-                                .add('Copy Success', { type: 'success' });
+                              .add($localize`:@@app.common.copy-success:Copy Success`, {
+                                type: 'success',
+                              });
                             }
                             await new Promise(() => {});
                           },
                           class: 'btn-primary',
                         },
-                        { label: 'close', close: async () => false, class: 'btn-error' },
+                        { label: $localize`:@@app.common.close:close`, close: async () => false, class: 'btn-error' },
                       ],
                     });
                     field.injector.get(TableResourceService).needUpdate();

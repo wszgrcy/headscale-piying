@@ -28,23 +28,31 @@ import { formatDatetimeToStr } from '../../util/time-to-str';
 import { deepEqual } from 'fast-equals';
 const RenameDefine = v.pipe(
   v.object({
-    name: v.pipe(v.string(), v.title('newName')),
+    name: v.pipe(v.string(), v.title($localize`:@@app.user.new-name:newName`)),
   }),
 );
 const CreateUserDefine = v.pipe(
   v.object({
-    name: v.pipe(v.optional(v.string()), v.title('name')),
-    displayName: v.pipe(v.optional(v.string()), v.title('displayName')),
-    email: v.pipe(v.optional(v.pipe(v.string(), v.email())), v.title('email')),
-    pictureUrl: v.pipe(v.optional(v.pipe(v.string(), v.url())), v.title('pictureUrl')),
+    name: v.pipe(v.optional(v.string()), v.title($localize`:@@app.common.name:name`)),
+    displayName: v.pipe(v.optional(v.string()), v.title($localize`:@@app.user.display-name:displayName`)),
+    email: v.pipe(v.optional(v.pipe(v.string(), v.email())), v.title($localize`:@@app.user.email:email`)),
+    pictureUrl: v.pipe(v.optional(v.pipe(v.string(), v.url())), v.title($localize`:@@app.user.picture-url:pictureUrl`)),
   }),
 );
 const FilterCondition = v.pipe(
   v.object({
     params: v.pipe(
       v.object({
-        name: v.pipe(v.optional(v.string()), v.title('name'), LeftTitleAction),
-        createdAt: v.pipe(v.optional(PickerTimeRangeDefine), v.title('createdAt'), LeftTitleAction),
+        name: v.pipe(
+          v.optional(v.string()),
+          v.title($localize`:@@app.common.name:name`),
+          LeftTitleAction,
+        ),
+        createdAt: v.pipe(
+          v.optional(PickerTimeRangeDefine),
+          v.title($localize`:@@app.common.created-at:createdAt`),
+          LeftTitleAction,
+        ),
       }),
       formConfig({ updateOn: 'submit' }),
       actions.wrappers.set(['div']),
@@ -154,7 +162,7 @@ export const UserPageDefine = v.pipe(
                 head: v.pipe(
                   NFCSchema,
                   setComponent('common-data'),
-                  actions.inputs.patch({ content: 'createdAt' }),
+                  actions.inputs.patch({ content: $localize`:@@app.common.created-at:createdAt` }),
                   actions.wrappers.set(['td', 'sort-header']),
                   actions.props.patch({
                     key: 'createdAt',
@@ -211,7 +219,7 @@ export const UserPageDefine = v.pipe(
                           return async () => {
                             const dialog: DialogService = field.context['dialog'];
                             dialog.openDialog({
-                              title: 'rename',
+                              title: $localize`:@@app.user.rename-title:rename`,
                               schema: RenameDefine,
                               async applyValue(value) {
                                 const api: ApiService = field.context['api'];
@@ -272,7 +280,7 @@ export const UserPageDefine = v.pipe(
                     { type: 'label-wrapper' },
                     { type: 'loading-wrapper' },
                   ]),
-                  v.title('Preauthkey'),
+                  v.title($localize`:@@app.user.preauthkey:Preauthkey`),
                   hideWhen({
                     listen(fn, field) {
                       const userTableField = field.context[
@@ -308,14 +316,16 @@ export const UserPageDefine = v.pipe(
         add: v.pipe(
           NFCSchema,
           setComponent('button'),
-          actions.inputs.patch({ content: { icon: { fontIcon: 'add' }, title: 'add' } }),
+          actions.inputs.patch({
+            content: { icon: { fontIcon: 'add' }, title: $localize`:@@app.common.add:add` },
+          }),
           actions.inputs.patchAsync({
             clicked: (field) => {
               const tableField = field.get(['@userTable'])!;
               return () => {
                 const dialog: DialogService = field.context['dialog'];
                 dialog.openDialog({
-                  title: 'new',
+                  title: $localize`:@@app.common.new:new`,
                   schema: v.pipe(CreateUserDefine),
                   applyValue: async (value) => {
                     const api: ApiService = field.context['api'];

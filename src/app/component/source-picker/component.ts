@@ -106,7 +106,9 @@ export class SourcePickerFCC extends BaseControl {
       return '';
     }
     const result = v.safeParse(define, text);
-    return result.success ? '' : (result.issues?.map((issue) => issue.message).join('\n') ?? 'invalid');
+    return result.success
+      ? ''
+      : (result.issues?.map((issue) => issue.message).join('\n') ?? $localize`:@@app.source-picker.invalid:invalid`);
   });
   canCustom = computed(() => !!this.custom().trim() && !this.customError());
 
@@ -115,7 +117,7 @@ export class SourcePickerFCC extends BaseControl {
     if (!p) {
       return '';
     }
-    return isValidPortSpec(p) ? '' : 'invalid port';
+    return isValidPortSpec(p) ? '' : $localize`:@@app.source-picker.invalid-port:invalid port`;
   });
   /** 组合出的最终值: host:port。v2 后端要求 acl dst 必须带端口, 端口留空时为 host:*;
    * IPv6(含 CIDR)必须方括号包裹: [fd00::1]:22 / [fd00::/48]:80-443 */

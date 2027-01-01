@@ -12,6 +12,18 @@
       "root": "",
       "sourceRoot": "src",
       "prefix": "app",
+      "i18n": {
+        "sourceLocale": {
+          "code": "en-US",
+          "subPath": "default"
+        },
+        "locales": {
+          "zh-Hans": {
+            "translation": "src/locale/zh.json",
+            "subPath": "zh-Hans"
+          }
+        }
+      },
       "architect": {
         "build": {
           "builder": "@angular/build:application",
@@ -43,6 +55,24 @@
             "baseHref": "/dashboard/"
           },
           "configurations": {
+            "docker": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "10MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all",
+              "baseHref": "/",
+              "localize": true,
+              "i18nMissingTranslation": "error"
+            },
             "github-gh": {
               "budgets": [
                 {

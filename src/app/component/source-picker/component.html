@@ -32,6 +32,7 @@
               type="text"
               class="input input-sm w-full"
               placeholder="filter..."
+              i18n-attr="placeholder:@@app.source-picker.filter"
               [ngModel]="query()"
               (ngModelChange)="query.set($event)"
             />
@@ -51,7 +52,7 @@
                 </button>
               </li>
             } @empty {
-              <li class="px-3 py-3 text-xs opacity-50">no matching item</li>
+              <li class="px-3 py-3 text-xs opacity-50" i18n="@@app.source-picker.no-matching">no matching item</li>
             }
           </ul>
           @if (showCustom()) {
@@ -64,6 +65,7 @@
                   type="text"
                   class="input input-sm grow"
                   placeholder="custom..."
+                  i18n-attr="placeholder:@@app.source-picker.custom"
                   [ngModel]="custom()"
                   (ngModelChange)="custom.set($event)"
                   (keydown.enter)="addCustom()"
@@ -92,6 +94,7 @@
           type="text"
           class="input input-sm w-36 shrink-0"
           placeholder="port e.g. 22 / 80-85 / 80,443"
+          i18n-attr="placeholder:@@app.source-picker.port-placeholder"
           [ngModel]="port()"
           (ngModelChange)="port.set($event)"
           (keydown.enter)="add()"
@@ -100,7 +103,13 @@
           <span class="text-error text-xs shrink-0">{{ portError() }}</span>
         }
         <span class="grow text-sm font-mono truncate opacity-80">{{ composed() || '—' }}</span>
-        <button type="button" class="btn btn-sm btn-primary shrink-0" [disabled]="!canAdd()" (click)="add()">
+        <button
+          type="button"
+          class="btn btn-sm btn-primary shrink-0"
+          [disabled]="!canAdd()"
+          (click)="add()"
+          i18n="@@app.source-picker.add"
+        >
           add
         </button>
       </div>

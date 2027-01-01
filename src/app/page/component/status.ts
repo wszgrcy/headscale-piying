@@ -14,7 +14,7 @@ export const StatusDefine = v.pipe(
           return ls.prefix$$;
         },
       }),
-      v.title('server_url'),
+      v.title($localize`:@@app.login.server-url:server_url`),
       actions.wrappers.set(['label-wrapper', 'div']),
       actions.props.patch({ labelPosition: 'left' }),
 
@@ -30,7 +30,7 @@ export const StatusDefine = v.pipe(
           return ls.key$$();
         },
       }),
-      v.title('apiKey'),
+      v.title($localize`:@@app.login.api-key:apiKey`),
       actions.wrappers.set(['label-wrapper', 'div']),
       actions.props.patch({ labelPosition: 'left' }),
       actions.class.top('w-full *:last:w-full gap-4 max-sm:flex-col max-sm:items-start'),
@@ -45,7 +45,7 @@ export const StatusDefine = v.pipe(
           actions.props.patch({ labelPosition: 'left' }),
           actions.class.top('gap-4 max-sm:flex-col max-sm:items-start'),
 
-          v.title('databaseConnectivity'),
+          v.title($localize`:@@app.status.database-connectivity:databaseConnectivity`),
           actions.inputs.patch({ content: '' }),
         ),
       }),
@@ -66,7 +66,7 @@ export const StatusDefine = v.pipe(
     __button: v.pipe(
       NFCSchema,
       setComponent('button'),
-      actions.inputs.patch({ content: 'Logout', color: 'primary' }),
+      actions.inputs.patch({ content: $localize`:@@app.status.logout:Logout`, color: 'primary' }),
       actions.inputs.patchAsync({
         clicked: (field) => {
           return () => {

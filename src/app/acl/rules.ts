@@ -94,13 +94,14 @@ export function stripDstPorts(dst: string[]): string[] {
   });
 }
 
-export const portListField = (msg = 'e.g. 80,443 / 8000-8099 (1-65535, ranges ascending); empty = * all ports') =>
-  v.pipe(v.string(), v.check(isValidPortList, msg));
+export const portListField = (
+  msg = $localize`:@@app.validation.port-list:e.g. 80,443 / 8000-8099 (1-65535, ranges ascending); empty = * all ports`,
+) => v.pipe(v.string(), v.check(isValidPortList, msg));
 
 export const grantIpField = () =>
   v.pipe(
     v.string(),
-    v.check(isValidIpPort, 'protocol:port, e.g. tcp:80,443 / udp:* / *'),
+    v.check(isValidIpPort, $localize`:@@app.validation.grant-ip:protocol:port, e.g. tcp:80,443 / udp:* / *`),
   );
 
 // ------------------------------------------------------------------
@@ -149,7 +150,13 @@ export function isCheckPeriod(x: string): boolean {
 }
 
 export const checkPeriodField = () =>
-  v.pipe(v.string(), v.check(isCheckPeriod, 'Go duration (e.g. 24h, up to 168h), "always", or empty to clear'));
+  v.pipe(
+    v.string(),
+    v.check(
+      isCheckPeriod,
+      $localize`:@@app.validation.check-period:Go duration (e.g. 24h, up to 168h), "always", or empty to clear`,
+    ),
+  );
 
 // ------------------------------------------------------------------
 // Autogroup sets (headscale accepts a different set per position)

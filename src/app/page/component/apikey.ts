@@ -19,7 +19,7 @@ const CreateApiKeyDefine = v.pipe(
   v.object({
     expiration: v.pipe(
       v.optional(v.date(), newDate),
-      v.title('expiration'),
+      v.title($localize`:@@app.common.expiration:expiration`),
       v.transform((input) => {
         return input.toISOString();
       }),
@@ -187,35 +187,39 @@ export const ApiKeyPageDefine = v.pipe(
         add: v.pipe(
           NFCSchema,
           setComponent('button'),
-          actions.inputs.patch({ content: { icon: { fontIcon: 'add' }, title: 'add' } }),
+          actions.inputs.patch({
+            content: { icon: { fontIcon: 'add' }, title: $localize`:@@app.common.add:add` },
+          }),
           actions.inputs.patchAsync({
             clicked: (field) => {
               return () => {
                 const dialog: DialogService = field.context['dialog'];
                 dialog.openDialog({
-                  title: 'new',
+                  title: $localize`:@@app.common.new:new`,
                   schema: v.pipe(CreateApiKeyDefine),
                   applyValue: async (value) => {
                     const api: ApiService = field.context['api'];
                     const result = await firstValueFrom(api.CreateApiKey(value));
                     field.injector.get(ConfirmService).open({
-                      title: 'apikey',
+                      title: $localize`:@@app.apikey.confirm-title:apikey`,
                       message: result.apiKey!,
                       buttons: [
                         {
-                          label: 'copy',
+                          label: $localize`:@@app.common.copy:copy`,
                           close: async () => {
                             const a = field.injector.get(Clipboard).copy(result.apiKey!);
                             if (a) {
                               field.injector
                                 .get(ToastService)
-                                .add('Copy Success', { type: 'success' });
+                                .add($localize`:@@app.common.copy-success:Copy Success`, {
+                                  type: 'success',
+                                });
                             }
                             await new Promise(() => {});
                           },
                           class: 'btn-primary',
                         },
-                        { label: 'close', close: async () => false, class: 'btn-error' },
+                        { label: $localize`:@@app.common.close:close`, close: async () => false, class: 'btn-error' },
                       ],
                     });
 

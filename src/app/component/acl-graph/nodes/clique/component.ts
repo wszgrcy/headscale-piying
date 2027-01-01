@@ -62,6 +62,12 @@ export class AclCliqueNode {
 
   protected readonly d = computed(() => this.node().data as CliqueData);
   protected readonly tip = computed(
-    () => `${this.d().members.join('\n')}${this.d().chips.length ? '\n🎯 hit: ' + this.d().chips.join(', ') : ''}`,
+    () =>
+      `${this.d().members.join('\n')}${
+        this.d().chips.length
+          ? '\n' +
+            $localize`:@@app.acl-graph.hit-chips:🎯 hit: ${this.d().chips.join(', ')}:chips:`
+          : ''
+      }`,
   );
 }

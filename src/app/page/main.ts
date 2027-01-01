@@ -41,15 +41,15 @@ export const MainPage = v.pipe(
           setComponent('menu-tree'),
           actions.inputs.patch({
             list: [
-              { title: 'user', router: { routerLink: './user' } },
-              { title: 'node', router: { routerLink: './node' } },
-              { title: 'apikey', router: { routerLink: './apikey' } },
-              { title: 'acl', router: { routerLink: './acl' } },
+              { title: $localize`:@@app.common.user:user`, router: { routerLink: './user' } },
+              { title: $localize`:@@app.main.menu-node:node`, router: { routerLink: './node' } },
+              { title: $localize`:@@app.main.menu-apikey:apikey`, router: { routerLink: './apikey' } },
+              { title: $localize`:@@app.main.menu-acl:acl`, router: { routerLink: './acl' } },
 
               { type: 'divider' },
-              { title: 'register', router: { routerLink: './register/length24string' } },
+              { title: $localize`:@@app.main.menu-register:register`, router: { routerLink: './register/length24string' } },
               { type: 'divider' },
-              { title: 'status', router: { routerLink: './status' } },
+              { title: $localize`:@@app.main.menu-status:status`, router: { routerLink: './status' } },
             ],
           }),
           actions.class.top('min-w-[250px]'),

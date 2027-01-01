@@ -7,6 +7,7 @@
         [class.tab-active]="mode() === 'config'"
         [attr.aria-selected]="mode() === 'config'"
         (click)="setMode('config')"
+        i18n="@@app.acl-graph.config-tab"
       >
         🌐 Config
       </button>
@@ -16,13 +17,19 @@
         [class.tab-active]="mode() === 'device'"
         [attr.aria-selected]="mode() === 'device'"
         (click)="setMode('device')"
+        i18n="@@app.acl-graph.devices-tab"
       >
         📱 Devices
       </button>
     </div>
 
     @if (policy().tests !== undefined || policy().sshTests !== undefined) {
-      <span class="badge badge-warning badge-sm" title="the graph renders acls, grants, ssh, nodeAttrs and autoApprovers; tests / sshTests are pass-through">
+      <span
+        class="badge badge-warning badge-sm"
+        title="the graph renders acls, grants, ssh, nodeAttrs and autoApprovers; tests / sshTests are pass-through"
+        i18n="@@app.acl-graph.tests-present"
+        i18n-attr="title:@@app.acl-graph.tests-note"
+      >
         ⚠️ tests present, not visualized
       </span>
     }
@@ -115,6 +122,7 @@
         <button
           class="btn btn-ghost btn-sm btn-block justify-start"
           data-ctx="rule-copy"
+          i18n="@@app.acl-graph.copy"
           (click)="copySec(parts.sec, parts.key)"
         >
           📋 Copy
@@ -122,17 +130,19 @@
         <button
           class="btn btn-ghost btn-sm btn-block justify-start text-error"
           data-ctx="rule-delete"
+          i18n="@@app.acl-graph.delete"
           (click)="deleteSec(parts.sec, parts.key)"
         >
           🗑 Delete
         </button>
       } @else if (m.kind === 'alias') {
-        <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+        <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40" i18n="@@app.acl-graph.actions">
           ⚡ Actions
         </div>
         <button
           class="btn btn-ghost btn-sm btn-block justify-start"
           data-ctx="alias-copy-devices"
+          i18n="@@app.acl-graph.copy-devices"
           (click)="copyDevices(m.alias)"
         >
           📋 Copy expanded device list
@@ -141,6 +151,7 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start text-error"
             data-ctx="alias-delete-def"
+            i18n="@@app.acl-graph.delete-alias-def"
             (click)="deleteAliasDef(m.alias)"
           >
             🗑 Delete alias definition
@@ -150,6 +161,7 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start text-error"
             data-ctx="alias-remove-card"
+            i18n="@@app.acl-graph.remove-card"
             (click)="removePlaced(m.alias!)"
           >
             🗑 Remove card
@@ -159,6 +171,7 @@
         <button
           class="btn btn-ghost btn-sm btn-block justify-start"
           data-ctx="device-focus"
+          i18n="@@app.acl-graph.focus-clique"
           (click)="setFocus(m.nodeId)"
         >
           🎯 Focus this clique
@@ -166,6 +179,7 @@
         <button
           class="btn btn-ghost btn-sm btn-block justify-start"
           data-ctx="focus-clear"
+          i18n="@@app.acl-graph.clear-focus"
           (click)="clearFocus()"
         >
           🧹 Clear focus
@@ -174,6 +188,7 @@
         <button
           class="btn btn-ghost btn-sm btn-block justify-start"
           data-ctx="device-focus"
+          i18n="@@app.acl-graph.focus-device"
           (click)="setFocus(m.nodeId)"
         >
           🎯 Focus this device
@@ -181,6 +196,7 @@
         <button
           class="btn btn-ghost btn-sm btn-block justify-start"
           data-ctx="focus-clear"
+          i18n="@@app.acl-graph.clear-focus"
           (click)="clearFocus()"
         >
           🧹 Clear focus
@@ -192,6 +208,7 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="edge-port"
+            i18n="@@app.acl-graph.set-ports"
             [disabled]="!portOk"
             (click)="editDstPort(m.edge)"
           >
@@ -201,6 +218,7 @@
         <button
           class="btn btn-ghost btn-sm btn-block justify-start text-error"
           data-ctx="edge-delete"
+          i18n="@@app.acl-graph.delete"
           (click)="deleteEdge(m.edge)"
         >
           🗑 Delete
@@ -209,19 +227,21 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start text-error"
             data-ctx="edge-delete-rule"
+            i18n="@@app.acl-graph.delete-rule"
             (click)="deleteRule(ri!)"
           >
-            🗑 Delete [rule #{{ ri! + 1 }}]
+            🗑 Delete [rule #{{ ri! + 1 //i18n(ph="rule") }}]
           </button>
         }
       } @else {
         @if (mode() === 'config') {
-          <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+          <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40" i18n="@@app.acl-graph.alias-definitions">
             🏷 Alias definitions
           </div>
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-group"
+            i18n="@@app.acl-graph.new-group"
             (click)="createGroup()"
           >
             ➕ New group…
@@ -229,6 +249,7 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-host"
+            i18n="@@app.acl-graph.new-host"
             (click)="createHost()"
           >
             ➕ New host…
@@ -236,6 +257,8 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-user-ref"
+            i18n="@@app.acl-graph.new-user-ref"
+            i18n-attr="title:@@app.acl-graph.user-ref-note"
             (click)="createUserRef()"
             title="users are tailnet identities: created on the user page"
           >
@@ -244,26 +267,29 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-tag-owner"
+            i18n="@@app.acl-graph.set-tag-owners"
             (click)="createTagOwner()"
           >
             ⚙️ Set tag owners…
           </button>
-          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40" i18n="@@app.acl-graph.rules">
             📜 Rules
           </div>
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-rule"
+            i18n="@@app.acl-graph.new-rule"
             (click)="addRule()"
           >
             ➕ New rule
           </button>
-          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40" i18n="@@app.acl-graph.ssh-section">
             🔒 SSH / grants / attrs
           </div>
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-ssh-rule"
+            i18n="@@app.acl-graph.new-ssh-rule"
             (click)="addSectionRule('ssh')"
           >
             ➕ New SSH rule
@@ -271,6 +297,7 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-grant"
+            i18n="@@app.acl-graph.new-grant"
             (click)="addSectionRule('grant')"
           >
             ➕ New grant
@@ -278,16 +305,18 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-nodeattr"
+            i18n="@@app.acl-graph.new-nodeattr"
             (click)="addSectionRule('nodeattr')"
           >
             ➕ New nodeAttrs
           </button>
-          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+          <div class="px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40" i18n="@@app.acl-graph.auto-approval">
             ✅ Auto-approval
           </div>
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-route-approval"
+            i18n="@@app.acl-graph.route-approval"
             (click)="createRouteApproval()"
           >
             ✅ Route approval…
@@ -295,17 +324,19 @@
           <button
             class="btn btn-ghost btn-sm btn-block justify-start"
             data-ctx="new-exit-approval"
+            i18n="@@app.acl-graph.exit-approval"
             (click)="createExitApproval()"
           >
             ✅ Exit node approval…
           </button>
         }
-        <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40">
+        <div class="mt-1 px-3 pb-0.5 pt-1 text-[10px] font-semibold tracking-wider opacity-40" i18n="@@app.acl-graph.view">
           👁 View
         </div>
         <button
           class="btn btn-ghost btn-sm btn-block justify-start"
           data-ctx="fit-view"
+          i18n="@@app.acl-graph.fit-view"
           (click)="fit()"
         >
           🔍 Fit view

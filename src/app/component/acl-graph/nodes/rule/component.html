@@ -23,6 +23,7 @@
         (ngModelChange)="setAction.emit({ key: d().key, action: $event })"
         [clearOnCommit]="true"
         placeholder="+ action"
+        i18n-attr="placeholder:@@app.acl-graph.action-placeholder"
       />
       <button
         type="button"
@@ -51,6 +52,7 @@
             type="button"
             class="opacity-60 hover:opacity-100 hover:text-error"
             title="remove"
+            i18n-attr="title:@@app.acl-graph.remove"
             (click)="removeProto.emit({ index: d().index, proto: p })"
           >
             ✕
@@ -58,7 +60,7 @@
         </span>
       }
       @if (!d().protos.length) {
-        <span class="badge badge-sm badge-ghost font-mono" data-proto="any">📡 any</span>
+        <span class="badge badge-sm badge-ghost font-mono" data-proto="any" i18n="@@app.acl-graph.proto-any">📡 any</span>
         <overlay-select
           class="h-5 w-16 shrink-0"
           [options]="protoOptions"
@@ -67,13 +69,14 @@
           (ngModelChange)="addProto.emit({ index: d().index, proto: $event })"
           [clearOnCommit]="true"
           placeholder="+ 📡 proto"
+          i18n-attr="placeholder:@@app.acl-graph.proto-placeholder"
         />
       }
     </div>
     @if (d().portWarn) {
-      <div class="mt-0.5 text-[10px] font-semibold text-error">⛔ protocol & port conflict</div>
+      <div class="mt-0.5 text-[10px] font-semibold text-error" i18n="@@app.acl-graph.port-conflict">⛔ protocol & port conflict</div>
     } @else if (!d().portCapable) {
-      <div class="mt-0.5 text-[10px] opacity-50">protocol doesn't support ports</div>
+      <div class="mt-0.5 text-[10px] opacity-50" i18n="@@app.acl-graph.no-ports">protocol doesn't support ports</div>
     }
   }
 
@@ -93,6 +96,7 @@
           [ngModel]="d().key"
           (ngModelChange)="editCidr.emit({ key: d().key, cidr: $event })"
           placeholder="🧭 cidr"
+          i18n-attr="placeholder:@@app.acl-graph.cidr-placeholder"
         />
       </div>
     }
@@ -139,7 +143,7 @@
         </span>
       }
       @if (!d().chips.length && !d().app.length && !d().via.length) {
-        <span class="badge badge-sm border-dashed font-mono opacity-50">none</span>
+        <span class="badge badge-sm border-dashed font-mono opacity-50" i18n="@@app.acl-graph.none">none</span>
       }
       <overlay-select
         class="h-5 w-24 shrink-0"
@@ -152,7 +156,7 @@
       />
     </div>
     @if (d().sec === 'grant' && !d().chips.length && !d().app.length) {
-      <div class="mt-0.5 text-[10px] font-semibold text-error">⛔ grant needs ip or app</div>
+      <div class="mt-0.5 text-[10px] font-semibold text-error" i18n="@@app.acl-graph.grant-needs">⛔ grant needs ip or app</div>
     }
   }
 </div>

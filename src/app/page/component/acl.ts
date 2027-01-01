@@ -46,11 +46,11 @@ export const ACLPageDefine = v.pipe(
           setComponent('acl-graph'),
           setAlias('graph'),
           actions.class.component('h-full min-h-0'),
-          v.title('Graph'),
+          v.title($localize`:@@app.acl.tab-graph:Graph`),
         ),
         v.pipe(
           ACLSchema,
-          v.title('View'),
+          v.title($localize`:@@app.acl.tab-view:View`),
           actions.wrappers.patchAsync('div', [actions.class.component('*:w-full')]),
         ),
         v.pipe(
@@ -67,7 +67,7 @@ export const ACLPageDefine = v.pipe(
               requestACL(field);
             },
           }),
-          v.title('Editor'),
+          v.title($localize`:@@app.acl.tab-editor:Editor`),
         ),
       ]),
       actions.inputs.patchAsync({
@@ -103,7 +103,7 @@ export const ACLPageDefine = v.pipe(
         check: v.pipe(
           NFCSchema,
           setComponent('button'),
-          actions.inputs.patch({ content: 'check', color: 'accent' }),
+          actions.inputs.patch({ content: $localize`:@@app.acl.check:check`, color: 'accent' }),
           actions.inputs.patchAsync({
             clicked: (field) => {
               return async () => {
@@ -114,7 +114,7 @@ export const ACLPageDefine = v.pipe(
                 const legacy = findLegacyKeys(policy);
                 if (legacy.length) {
                   toast.add(
-                    `Policy check failed: legacy key(s) ${legacy.join(', ')} are not supported by headscale v0.29 policy v2`,
+                    $localize`:@@app.acl.check-legacy:Policy check failed: legacy key(s) ${legacy.join(', ')}:legacy: are not supported by headscale v0.29 policy v2`,
                     { type: 'error' },
                   );
                   return;
@@ -123,10 +123,13 @@ export const ACLPageDefine = v.pipe(
                 try {
                   await firstValueFrom(api.CheckPolicy({ policy }));
                 } catch (e) {
-                  toast.add(`Policy check failed: ${getErrorMessage(e)}`, { type: 'error' });
+                  toast.add(
+                    $localize`:@@app.acl.check-failed:Policy check failed: ${getErrorMessage(e)}:error:`,
+                    { type: 'error' },
+                  );
                   return;
                 }
-                toast.add('Policy check passed', { type: 'success' });
+                toast.add($localize`:@@app.acl.check-passed:Policy check passed`, { type: 'success' });
               };
             },
           }),
@@ -145,7 +148,7 @@ export const ACLPageDefine = v.pipe(
                 const legacy = findLegacyKeys(policy);
                 if (legacy.length) {
                   toast.add(
-                    `Policy rejected: legacy key(s) ${legacy.join(', ')} are not supported by headscale v0.29 policy v2`,
+                    $localize`:@@app.acl.reject-legacy:Policy rejected: legacy key(s) ${legacy.join(', ')}:legacy: are not supported by headscale v0.29 policy v2`,
                     { type: 'error' },
                   );
                   return;
@@ -154,12 +157,15 @@ export const ACLPageDefine = v.pipe(
                 try {
                   await firstValueFrom(api.CheckPolicy({ policy }));
                 } catch (e) {
-                  toast.add(`Policy check failed: ${getErrorMessage(e)}`, { type: 'error' });
+                  toast.add(
+                    $localize`:@@app.acl.check-failed:Policy check failed: ${getErrorMessage(e)}:error:`,
+                    { type: 'error' },
+                  );
                   return;
                 }
 
                 await firstValueFrom(api.SetPolicy({ policy }));
-                toast.add('update ACL success', { type: 'success' });
+                toast.add($localize`:@@app.acl.update-success:update ACL success`, { type: 'success' });
               };
             },
           }),

@@ -33,7 +33,7 @@ export const NodeRegistryDefine = v.pipe(
               );
             },
           }),
-          v.title('user'),
+          v.title($localize`:@@app.common.user:user`),
           actions.wrappers.set(['label-wrapper']),
           actions.props.patch({
             labelPosition: 'left',
@@ -49,7 +49,7 @@ export const NodeRegistryDefine = v.pipe(
               }, 0);
             },
           }),
-          v.title('key'),
+          v.title($localize`:@@app.register.key:key`),
           actions.props.patch({
             labelPosition: 'left',
           }),
@@ -65,7 +65,10 @@ export const NodeRegistryDefine = v.pipe(
           NFCSchema,
           setComponent('button'),
           actions.inputs.patch({
-            content: { icon: { fontIcon: 'content_copy' }, title: 'copy' },
+            content: {
+              icon: { fontIcon: 'content_copy' },
+              title: $localize`:@@app.common.copy:copy`,
+            },
             color: 'neutral',
           }),
           actions.inputs.patchAsync({
@@ -74,9 +77,11 @@ export const NodeRegistryDefine = v.pipe(
                 const formField = field.get(['@form'])!;
                 const key: string = formField.form.control!.value['key'] ?? '';
                 const ok = field.injector.get(Clipboard).copy(key);
-                field.injector.get(ToastService).add(ok ? 'Copy Success' : 'Copy Failed', {
-                  type: ok ? 'success' : 'error',
-                });
+                field
+                  .injector.get(ToastService)
+                  .add(ok ? $localize`:@@app.common.copy-success:Copy Success` : $localize`:@@app.common.copy-failed:Copy Failed`, {
+                    type: ok ? 'success' : 'error',
+                  });
               };
             },
           }),
@@ -121,5 +126,5 @@ export const NodeRegistryDefine = v.pipe(
       attributes: { class: 'bg-base-200 border-base-300 rounded-box  border p-4  w-lg max-w-full' },
     },
   ]),
-  v.title('Register Node'),
+  v.title($localize`:@@app.register.title:Register Node`),
 );

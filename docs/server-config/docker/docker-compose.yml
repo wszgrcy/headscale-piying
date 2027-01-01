@@ -26,6 +26,9 @@ services:
     image: ghcr.io/wszgrcy/headscale-piying:0.29.9-59
     restart: unless-stopped
     container_name: headscale-piying
+    environment:
+      # default(en-US) 或 zh-Hans; 启动前确定, 运行时不可切换
+      - LOCALE=zh-Hans
     networks:
       - traefik
 

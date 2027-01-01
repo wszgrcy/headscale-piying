@@ -56,16 +56,18 @@
         [ngModel]="d().ip"
         (ngModelChange)="editIp.emit({ alias: d().alias, ip: $event })"
         placeholder="🌐 ip"
+        i18n-attr="placeholder:@@app.acl-graph.ip"
       />
     </div>
   }
   @if (d().devices.length) {
     <div
       class="mt-1 cursor-pointer text-xs opacity-60 hover:opacity-100"
+      i18n="@@app.acl-graph.devices-count"
       (pointerdown)="$event.stopPropagation()"
       (click)="$event.stopPropagation(); toggle()"
     >
-      {{ d().devices.length }} devices {{ expanded() ? '🔼' : '🔽' }}
+      {{ d().devices.length //i18n(ph="count") }} devices {{ expanded() ? '🔼' : '🔽' }}
     </div>
     @if (expanded()) {
       <ul

@@ -60,14 +60,18 @@ export class AclRuleNode {
   /** overlay-select acceptance gate: protocol name, protocol number 0-255, or '*' */
   protected readonly protoGuard = (p: string): boolean => {
     if (isProtoValue(p)) return true;
-    this.toast.add('⚠️ proto must be 0-255 or a protocol name (e.g. tcp)');
+    this.toast.add(
+      $localize`:@@app.acl-graph.proto-rule:⚠️ proto must be 0-255 or a protocol name (e.g. tcp)`,
+    );
     return false;
   };
 
   /** Accept gate for route cidr: IPv4/IPv6 address or CIDR */
   protected readonly cidrGuard = (cidr: string): boolean => {
     if (!isIpOrCidr(cidr)) {
-      this.toast.add('⚠️ route cidr must be an IPv4/IPv6 address or CIDR (e.g. 10.0.0.0/24)');
+      this.toast.add(
+        $localize`:@@app.acl-graph.route-cidr-rule:⚠️ route cidr must be an IPv4/IPv6 address or CIDR (e.g. 10.0.0.0/24)`,
+      );
       return false;
     }
     return true;
@@ -76,20 +80,28 @@ export class AclRuleNode {
   protected readonly secLabel = (d: RuleData): string => {
     switch (d.sec) {
       case 'acl':
-        return `📜 Rule #${d.index + 1}`;
+        return $localize`:@@app.acl-graph.rule-label:📜 Rule #${d.index + 1}:index:`;
       case 'ssh':
-        return `🔒 SSH #${Number(d.key) + 1}`;
+        return $localize`:@@app.acl-graph.ssh-label:🔒 SSH #${Number(d.key) + 1}:index:`;
       case 'grant':
-        return `🎯 Grant #${Number(d.key) + 1}`;
+        return $localize`:@@app.acl-graph.grant-label:🎯 Grant #${Number(d.key) + 1}:index:`;
       case 'nodeattr':
-        return `⚡ Attrs #${Number(d.key) + 1}`;
+        return $localize`:@@app.acl-graph.attr-label:⚡ Attrs #${Number(d.key) + 1}:index:`;
       default:
-        return d.key === 'exitNode' ? '✅ Exit node approval' : '✅ Route';
+        return d.key === 'exitNode'
+          ? $localize`:@@app.acl-graph.exit-node-label:✅ Exit node approval`
+          : $localize`:@@app.acl-graph.route-label:✅ Route`;
     }
   };
 
   protected readonly chipPlaceholder = (sec: Sec): string =>
-    sec === 'ssh' ? '+ 👥 user' : sec === 'grant' ? '+ 🌐 ip / cap' : sec === 'aa' ? '+ 👤 approver' : '+ ⚡ cap';
+    sec === 'ssh'
+      ? $localize`:@@app.acl-graph.placeholder-user:+ 👥 user`
+      : sec === 'grant'
+        ? $localize`:@@app.acl-graph.placeholder-ip-cap:+ 🌐 ip / cap`
+        : sec === 'aa'
+          ? $localize`:@@app.acl-graph.placeholder-approver:+ 👤 approver`
+          : $localize`:@@app.acl-graph.placeholder-cap:+ ⚡ cap`;
 
   /** Accept gate per section, using the shared value rules of the policy language */
   protected readonly chipGuard = (chip: string): boolean => {
@@ -97,24 +109,27 @@ export class AclRuleNode {
     if (!chip) return false;
     if (sec === 'ssh') {
       const ok = isSshUserValue(chip);
-      if (!ok) this.toast.add('⚠️ ssh users must be user@ / tag: / group: / autogroup:nonroot');
+      if (!ok) this.toast.add($localize`:@@app.acl-graph.ssh-user-rule:⚠️ ssh users must be user@ / tag: / group: / autogroup:nonroot`);
       return ok;
     }
     if (sec === 'aa') {
       const ok = isApproverValue(chip);
-      if (!ok) this.toast.add('⚠️ approver must be user@ / group: / tag:');
+      if (!ok) this.toast.add($localize`:@@app.acl-graph.approver-rule:⚠️ approver must be user@ / group: / tag:`);
       return ok;
     }
     if (sec === 'grant') {
       const ok = isCapName(chip) || chip.startsWith('tag:') || isValidIpPort(chip);
       if (!ok)
         this.toast.add(
-          '⚠️ grant chips: ip is protocol:port (e.g. tcp:80,443 / *), cap is tailscale.com/cap/x, via is tag:',
+          $localize`:@@app.acl-graph.grant-chip-rule:⚠️ grant chips: ip is protocol:port (e.g. tcp:80,443 / *), cap is tailscale.com/cap/x, via is tag:`,
         );
       return ok;
     }
     const ok = CAP_OPTIONS.includes(chip) || isCapName(chip);
-    if (!ok) this.toast.add('⚠️ capability name: letters/digits/-/_ or domain/path');
+    if (!ok)
+      this.toast.add(
+        $localize`:@@app.acl-graph.cap-rule:⚠️ capability name: letters/digits/-/_ or domain/path`,
+      );
     return ok;
   };
 

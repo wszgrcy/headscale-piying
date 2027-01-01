@@ -1,0 +1,28 @@
+server {
+    listen 80;
+    server_name localhost;
+    # 相对重定向: 避免 absolute_redirect 用 $host 拼出丢掉端口/前缀的 Location
+    absolute_redirect off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # 语言在容器启动前由 LOCALE 指定 (default | zh-Hans), 运行时固定, 应用内不提供切换
+    location = / {
+        return 302 /${LOCALE}/;
+    }
+
+    # SPA 深链接回退到该语言的 index.html
+    location /default/ {
+        try_files $uri $uri/ /default/index.html;
+    }
+
+    location /zh-Hans/ {
+        try_files $uri $uri/ /zh-Hans/index.html;
+    }
+
+    error_page 500 502 503 504 /50x.html;
+    location = /50x.html {
+        root html;
+    }
+}

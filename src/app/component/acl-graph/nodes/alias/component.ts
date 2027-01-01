@@ -71,15 +71,17 @@ export class AclAliasNode {
     if (!ok)
       this.toast.add(
         this.d().aliasKind === 'group'
-          ? '⚠️ group members must be user@'
-          : '⚠️ tag owners must be user@ / group: / tag:',
+          ? $localize`:@@app.acl-graph.group-member-rule:⚠️ group members must be user@`
+          : $localize`:@@app.acl-graph.tag-owner-rule:⚠️ tag owners must be user@ / group: / tag:`,
       );
     return ok;
   };
 
   protected readonly ipGuard = (ip: string): boolean => {
     if (!isIpOrCidr(ip)) {
-      this.toast.add('⚠️ host ip must be an IPv4/IPv6 address or CIDR');
+      this.toast.add(
+        $localize`:@@app.acl-graph.host-ip-invalid:⚠️ host ip must be an IPv4/IPv6 address or CIDR`,
+      );
       return false;
     }
     return true;

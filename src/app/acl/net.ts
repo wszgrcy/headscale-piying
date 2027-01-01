@@ -22,7 +22,8 @@ export function isIpOrCidr(s: string): boolean {
 }
 
 /** valibot schema: IP or CIDR string (dialog fields / host values) */
-export const ipCidrField = () => v.pipe(v.string(), v.regex(IP_CIDR_REGEX, 'IPv4/IPv6 address or CIDR required'));
+export const ipCidrField = () =>
+  v.pipe(v.string(), v.regex(IP_CIDR_REGEX, $localize`:@@app.validation.ip-cidr-required:IPv4/IPv6 address or CIDR required`));
 
 function v4ToInt(s: string): number {
   return s.split('.').reduce((acc, o) => acc * 256 + (Number(o) || 0), 0);

@@ -52,8 +52,8 @@ export class EditableSelectFCC<T> extends BaseControl {
   /** can input value instanof select */
   inputEnable = input<boolean>();
   filterEnable = input<boolean>();
-  inputPlaceholder = input<string>('Search...');
-  emptyContent = input<string>('[Select]');
+  inputPlaceholder = input<string>($localize`:@@app.select.search-placeholder:Search...`);
+  emptyContent = input<string>($localize`:@@app.select.empty:[Select]`);
   filterFn = input<(list: any[], filterContent: string) => any[]>((list, filterContent) => {
     filterContent = filterContent.toLowerCase();
     return list.filter((item) => {

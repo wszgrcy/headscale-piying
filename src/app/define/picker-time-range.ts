@@ -16,7 +16,7 @@ export const PickerTimeRangeDefine = v.pipe(
         content: (field) => {
           return computed(() => {
             const pickerValue = field.context['pickerValue']();
-            return pickerValue ? `${timeRangeToStr(pickerValue)}` : '[empty]';
+            return pickerValue ? `${timeRangeToStr(pickerValue)}` : $localize`:@@app.common.empty:[empty]`;
           });
         },
       }),

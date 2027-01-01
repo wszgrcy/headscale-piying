@@ -33,11 +33,14 @@ import { deepEqual } from 'fast-equals';
 const newDate = new Date();
 const ExpireNodeDefine = v.pipe(
   v.object({
-    disableExpiry: v.pipe(v.optional(v.boolean(), false), v.title('never expire')),
+    disableExpiry: v.pipe(
+      v.optional(v.boolean(), false),
+      v.title($localize`:@@app.node.never-expire:never expire`),
+    ),
     expiry: v.pipe(
       v.optional(v.string(), newDate.toISOString()),
       setComponent('date'),
-      v.title('expiration'),
+      v.title($localize`:@@app.common.expiration:expiration`),
       formConfig({
         transformer: {
           toModel(value) {
@@ -50,7 +53,7 @@ const ExpireNodeDefine = v.pipe(
 );
 const RenameNodeDefine = v.pipe(
   v.object({
-    name: v.pipe(v.string(), v.title('name')),
+    name: v.pipe(v.string(), v.title($localize`:@@app.common.name:name`)),
   }),
 );
 const ROSTRLabelWrapper = metadataList<any>([
@@ -75,10 +78,26 @@ const FilterCondition = v.pipe(
   v.object({
     params: v.pipe(
       v.object({
-        givenName: v.pipe(v.optional(v.string()), v.title('name'), LeftTitleAction),
-        ip: v.pipe(v.optional(v.string()), v.title('ip'), LeftTitleAction),
-        createdAt: v.pipe(v.optional(PickerTimeRangeDefine), v.title('createdAt'), LeftTitleAction),
-        lastSeen: v.pipe(v.optional(PickerTimeRangeDefine), v.title('lastSeen'), LeftTitleAction),
+        givenName: v.pipe(
+          v.optional(v.string()),
+          v.title($localize`:@@app.common.name:name`),
+          LeftTitleAction,
+        ),
+        ip: v.pipe(
+          v.optional(v.string()),
+          v.title($localize`:@@app.common.ip:ip`),
+          LeftTitleAction,
+        ),
+        createdAt: v.pipe(
+          v.optional(PickerTimeRangeDefine),
+          v.title($localize`:@@app.common.created-at:createdAt`),
+          LeftTitleAction,
+        ),
+        lastSeen: v.pipe(
+          v.optional(PickerTimeRangeDefine),
+          v.title($localize`:@@app.common.last-seen:lastSeen`),
+          LeftTitleAction,
+        ),
         registerMethod: v.pipe(
           v.optional(v.string()),
           setComponent('select'),
@@ -86,7 +105,7 @@ const FilterCondition = v.pipe(
           actions.inputs.patch({
             options: registerMethodList,
           }),
-          v.title('lastSeen'),
+          v.title($localize`:@@app.common.last-seen:lastSeen`),
           LeftTitleAction,
         ),
       }),
@@ -136,7 +155,7 @@ const BatchAddDefine = v.pipe(
       setComponent('node-tag'),
       asControl(),
       actions.class.top('[&_label]:w-30'),
-      v.title('tags'),
+      v.title($localize`:@@app.node.tags:tags`),
       actions.wrappers.set(['label-wrapper']),
       actions.props.patch({
         labelPosition: 'left',
@@ -256,7 +275,7 @@ export const NodeItemPageDefine = v.pipe(
                 head: v.pipe(
                   NFCSchema,
                   setComponent('common-data'),
-                  actions.inputs.patch({ content: 'createdAt' }),
+                  actions.inputs.patch({ content: $localize`:@@app.common.created-at:createdAt` }),
                   actions.wrappers.set(['td', 'sort-header']),
                   actions.props.patch({
                     key: 'createdAt',
@@ -281,7 +300,7 @@ export const NodeItemPageDefine = v.pipe(
                 },
               },
               expiry: {
-                head: 'valid',
+                head: $localize`:@@app.node.valid:valid`,
                 body: (data: NodeItem) => {
                   if (!data.expiry) {
                     return '✔️';
@@ -349,7 +368,7 @@ export const NodeItemPageDefine = v.pipe(
                             const dialog: DialogService = field.context['dialog'];
                             const item = field.context['item$']() as NodeItem;
                             dialog.openDialog({
-                              title: 'change givenName',
+                              title: $localize`:@@app.node.rename-title:change givenName`,
                               schema: RenameNodeDefine,
                               applyValue: async (value) => {
                                 const api: ApiService = field.context['api'];
@@ -376,7 +395,7 @@ export const NodeItemPageDefine = v.pipe(
                             const dialog: DialogService = field.context['dialog'];
                             const item = field.context['item$']() as NodeItem;
                             dialog.openDialog({
-                              title: 'ExpireNode',
+                              title: $localize`:@@app.node.expire-title:ExpireNode`,
                               schema: v.pipe(ExpireNodeDefine),
                               applyValue: async (value) => {
                                 const api: ApiService = field.context['api'];
@@ -432,7 +451,7 @@ export const NodeItemPageDefine = v.pipe(
                       setComponent('node-tag'),
                       asControl(),
                       actions.class.top('[&_label]:w-30'),
-                      v.title('tags'),
+                      v.title($localize`:@@app.node.tags:tags`),
                       actions.wrappers.set(['label-wrapper']),
                       actions.props.patch({
                         labelPosition: 'left',
@@ -440,7 +459,7 @@ export const NodeItemPageDefine = v.pipe(
                     ),
                     machineKey: v.pipe(
                       ROStrItemDefine,
-                      v.title('machineKey'),
+                      v.title($localize`:@@app.node.machine-key:machineKey`),
                       actions.inputs.patchAsync({
                         content: (field) => {
                           return computed(() => field.context['item$']().machineKey);
@@ -449,7 +468,7 @@ export const NodeItemPageDefine = v.pipe(
                     ),
                     discoKey: v.pipe(
                       ROStrItemDefine,
-                      v.title('discoKey'),
+                      v.title($localize`:@@app.node.disco-key:discoKey`),
                       actions.inputs.patchAsync({
                         content: (field) => {
                           return computed(() => field.context['item$']().discoKey);
@@ -458,7 +477,7 @@ export const NodeItemPageDefine = v.pipe(
                     ),
                     name: v.pipe(
                       ROStrItemDefine,
-                      v.title('name'),
+                      v.title($localize`:@@app.common.name:name`),
                       actions.inputs.patchAsync({
                         content: (field) => {
                           return computed(() => field.context['item$']().name);
@@ -468,18 +487,18 @@ export const NodeItemPageDefine = v.pipe(
                     ipAddresses: v.pipe(
                       v.array(v.pipe(v.string(), setComponent('common-data'))),
                       setComponent('ul'),
-                      v.title('ipAddresses'),
+                      v.title($localize`:@@app.node.ip-addresses:ipAddresses`),
                       ROSTRLabelWrapper,
                     ),
                     routes: v.pipe(
                       NFCSchema,
                       setComponent('node-router'),
-                      v.title('routes'),
+                      v.title($localize`:@@app.node.routes:routes`),
                       ROSTRLabelWrapper,
                     ),
                     user: v.pipe(
                       ROStrItemDefine,
-                      v.title('user'),
+                      v.title($localize`:@@app.common.user:user`),
                       actions.inputs.patchAsync({
                         content: (field) => {
                           return computed(() => {
@@ -568,7 +587,12 @@ export const NodeItemPageDefine = v.pipe(
             v.pipe(
               NFCSchema,
               setComponent('button'),
-              actions.inputs.patch({ content: { title: 'addTag', icon: { fontIcon: 'add' } } }),
+              actions.inputs.patch({
+                content: {
+                  title: $localize`:@@app.node.add-tag:addTag`,
+                  icon: { fontIcon: 'add' },
+                },
+              }),
               actions.inputs.patchAsync({
                 clicked: (field) => {
                   return () => {
@@ -579,7 +603,7 @@ export const NodeItemPageDefine = v.pipe(
                     const dialog = field.injector.get(DialogService);
                     const api = field.injector.get(ApiService);
                     dialog.openDialog({
-                      title: `Batch Add Tag`,
+                      title: $localize`:@@app.node.batch-add-tag:Batch Add Tag`,
                       schema: BatchAddDefine,
                       applyValue: async (value) => {
                         for (const item of list) {
@@ -615,7 +639,7 @@ export const NodeItemPageDefine = v.pipe(
                     }
                     const dialog = field.injector.get(DialogService);
                     dialog.openDialog({
-                      title: 'expire',
+                      title: $localize`:@@app.common.expire:expire`,
                       schema: v.pipe(ExpireNodeDefine),
                       applyValue: async (value) => {
                         const api: ApiService = field.context['api'];
@@ -651,11 +675,19 @@ export const NodeItemPageDefine = v.pipe(
                     }
                     const confirm = field.injector.get(ConfirmService);
                     const result = await confirm.open({
-                      title: 'confirm',
-                      message: 'Batch Remove',
+                      title: $localize`:@@app.common.confirm:confirm`,
+                      message: $localize`:@@app.node.batch-remove:Batch Remove`,
                       buttons: [
-                        { label: 'close', close: async () => false, class: 'btn-error' },
-                        { label: 'apply', close: async () => true, class: 'btn-primary' },
+                        {
+                          label: $localize`:@@app.common.close:close`,
+                          close: async () => false,
+                          class: 'btn-error',
+                        },
+                        {
+                          label: $localize`:@@app.common.apply:apply`,
+                          close: async () => true,
+                          class: 'btn-primary',
+                        },
                       ],
                     });
                     if (!result) {
