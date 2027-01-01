@@ -15,12 +15,12 @@
       "i18n": {
         "sourceLocale": {
           "code": "en-US",
-          "subPath": "default"
+          "baseHref": ""
         },
         "locales": {
           "zh-Hans": {
             "translation": "src/locale/zh.json",
-            "subPath": "zh-Hans"
+            "baseHref": ""
           }
         }
       },
@@ -69,7 +69,7 @@
                 }
               ],
               "outputHashing": "all",
-              "baseHref": "/",
+              "baseHref": "/dashboard/",
               "localize": true,
               "i18nMissingTranslation": "error"
             },

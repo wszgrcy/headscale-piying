@@ -4,5 +4,5 @@ COPY dist/. /usr/share/nginx/html
 
 COPY ./build/docker-asset/nginx /etc/nginx
 
-ENV LOCALE=default
+ENV LOCALE=en-US
 EXPOSE 80
